@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- The container image and the supported runtime move to Node 24 LTS (`engines` is `>=24 <25`).
+  CI actions are pinned to commit SHAs, and the dev-only `cross-spawn` dependency is raised to
+  7.1.2 to close open security alerts.
+
 ## 0.3.1 (2026-11-26)
 
 ### Changed
