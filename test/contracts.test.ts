@@ -624,3 +624,29 @@ it('turns splitShares of a fixed cost into cents and keeps the weights', async (
   expect(call.body.splits).toHaveLength(3);
   expect(call.body.splitShares).toBeUndefined();
 });
+
+it('breaks a largest-remainder tie in favour of the earlier member', async () => {
+  const { client, fake } = await connect();
+  await send(client, 'recurring_create', {
+    description: 'Internet',
+    amountCents: 100,
+    paidByMemberId: ID,
+    nextDueAt: NOW,
+    splitShares: [
+      { debtorMemberId: ID, shares: 1 },
+      { debtorMemberId: OTHER, shares: 1 },
+      { debtorMemberId: MEMBER_THREE, shares: 1 },
+    ],
+  });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['recurring-expenses'],
+    body: expect.objectContaining({
+      splits: [
+        { debtorMemberId: ID, amountCents: 34, shares: 1 },
+        { debtorMemberId: OTHER, amountCents: 33, shares: 1 },
+        { debtorMemberId: MEMBER_THREE, amountCents: 33, shares: 1 },
+      ],
+    }),
+  });
+});

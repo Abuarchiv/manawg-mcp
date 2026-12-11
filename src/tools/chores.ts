@@ -9,7 +9,7 @@ const scheduleMode = z.enum(['floating', 'fixed']);
 const choreNotes = z.string().trim().max(300);
 const choreEffort = z.number().int().min(1).max(3);
 const scheduleModeText =
-  'floating (default) schedules the next round from the actual completion, so a late completion moves the rhythm; fixed keeps the weekday or day of the month and never slides.';
+  'floating (default) keeps the rhythm but re-anchors on the completion day when a round is completed late; fixed keeps the weekday or day of the month and never slides.';
 const notesText =
   'Short note on what counts as done, at most 300 characters, e.g. "Floor, toilet and sink".';
 const effortText =
@@ -166,7 +166,7 @@ export const choreTools = [
     name: 'chore_skip',
     title: 'Skip a chore round',
     description:
-      "Skip the current round of a chore, for example during holidays, guests or a renovation, without faking a completion: the app moves the chore to its next due date and to the next available member exactly as a completion would, closes an open swap request for it, notes the skip in the activity log and credits nobody with work that was not done. Use it when nobody will do the round; if it was done use chore_complete, to change the schedule itself use chore_update. Call chores_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double skip is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_not_found for an unknown id. There is no undo, but chore_update can set the due date and assignee back. Any member may skip. Returns the updated chore.",
+      "Skip the current round of a chore, for example during holidays, guests or a renovation, without faking a completion: the app moves the chore to its next due date and to the next available member exactly as a completion would, closes an open swap request for it, notes the skip in the activity log and credits nobody with work that was not done. Use it when nobody will do the round; if it was done use chore_complete, to change the schedule itself use chore_update. Call chores_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double skip is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_not_found for an unknown id. There is no undo: chore_update can set the due date and assignee again, but not the internal schedule anchor. Any member may skip. Returns the updated chore.",
     method: 'POST',
     input: z.strictObject({
       id: uuid.describe('Id of the chore, from chores_list.'),
