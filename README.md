@@ -136,7 +136,7 @@ the HTTP transport, Docker and the Vercel deployment behind `mcp.manawg.com`.
 
 ## Develop
 
-You need Node.js 22 and pnpm 9. Tests, lint and typecheck need no credentials.
+You need Node.js 24 and pnpm 9. Tests, lint and typecheck need no credentials.
 
 ```bash
 pnpm lint        # Biome

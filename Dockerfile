@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS build
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
 WORKDIR /app
 # Corepack is pinned so the pnpm download does not depend on the version bundled in the base image.
 RUN npm install -g corepack@0.36.0 --no-audit --no-fund && corepack enable
@@ -10,7 +10,7 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN pnpm build && pnpm prune --prod
 
-FROM node:22-alpine AS runtime
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     MANAWG_TRANSPORT=http \
