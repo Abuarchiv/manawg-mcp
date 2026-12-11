@@ -76,6 +76,7 @@
     "POST /api/wg/{code}/chores",
     "POST /api/wg/{code}/chores/{id}/complete",
     "POST /api/wg/{code}/chores/{id}/complete/undo",
+    "POST /api/wg/{code}/chores/{id}/skip",
     "POST /api/wg/{code}/events",
     "POST /api/wg/{code}/events/{id}/occurrence",
     "POST /api/wg/{code}/expenses",
