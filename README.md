@@ -67,7 +67,7 @@ The assistant acts as your account, in all your flats, with the same rights you 
 - **You stay in control.** Every assistant you connected is listed in the app under
   Settings → Access, and you can disconnect each one there.
 
-The full list of 87 tools, 13 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
+The full list of 88 tools, 13 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
 
 | Area | Examples |
 | --- | --- |

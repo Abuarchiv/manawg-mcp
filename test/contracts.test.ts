@@ -30,6 +30,9 @@ async function connect({ allowDestructive = true } = {}) {
 }
 
 const split = { debtorMemberId: ID, amountCents: 1000 };
+const share = { debtorMemberId: ID, shares: 1 };
+const OTHER = '00000000-0000-4000-8000-000000000003';
+const MEMBER_THREE = '00000000-0000-4000-8000-000000000004';
 
 it.each([
   ['wg_create', { name: 'WG', creatorName: 'a'.repeat(81) }],
@@ -73,6 +76,43 @@ it.each([
   ['note_update', { id: ID }],
   ['note_update', { id: ID, expectedUpdatedAt: NOW }],
   ['chore_create', { title: 'Bad', intervalDays: 61, recurrenceType: 'months' }],
+  ['chore_create', { title: 'Bad', scheduleMode: 'weekly' }],
+  ['chore_create', { title: 'Bad', effort: 4 }],
+  ['chore_create', { title: 'Bad', effort: 0 }],
+  ['chore_create', { title: 'Bad', notes: 'x'.repeat(301) }],
+  ['chore_update', { id: ID, effort: 1.5 }],
+  ['chore_skip', { id: ID }],
+  ['chore_skip', { id: ID, expectedNextDueAt: NOW }],
+  ['notifications_update', { notifyChatLevel: 'some' }],
+  ['notifications_update', { choreReminderLeadDays: 2 }],
+  ['expense_create', { amountCents: 1000, description: 'x' }],
+  [
+    'expense_create',
+    { amountCents: 1000, description: 'x', splits: [split], splitShares: [share] },
+  ],
+  [
+    'expense_create',
+    { amountCents: 1000, description: 'x', splitShares: [{ ...share, shares: 10 }] },
+  ],
+  [
+    'expense_create',
+    { amountCents: 1000, description: 'x', splitShares: [{ ...share, shares: 0 }] },
+  ],
+  ['expense_update', { id: ID, splitShares: [share] }],
+  ['expense_update', { id: ID, amountCents: 1000, splits: [split], splitShares: [share] }],
+  ['recurring_update', { id: ID, splitShares: [share] }],
+  ['recurring_update', { id: ID, amountCents: 1000, splits: [split], splitShares: [share] }],
+  [
+    'recurring_create',
+    {
+      description: 'Rent',
+      amountCents: 90_000,
+      paidByMemberId: ID,
+      nextDueAt: NOW,
+      splits: [split],
+      splitShares: [share],
+    },
+  ],
   ['recurring_update', { id: ID, currency: 'CHF' }],
   [
     'recurring_create',
@@ -458,5 +498,155 @@ it('pages expenses_list over the full list the app returns', async () => {
     payments: [],
     total: 5,
     hasMore: true,
+  });
+});
+
+it('sends the schedule mode, notes and effort of a chore', async () => {
+  const { client, fake } = await connect();
+
+  await send(client, 'chore_create', {
+    title: 'Bad',
+    scheduleMode: 'fixed',
+    notes: '  Boden und Waschbecken  ',
+    effort: 3,
+  });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['chores'],
+    body: { title: 'Bad', scheduleMode: 'fixed', notes: 'Boden und Waschbecken', effort: 3 },
+  });
+
+  await send(client, 'chore_update', { id: ID, scheduleMode: 'floating', notes: null, effort: 1 });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'PATCH',
+    path: ['chores', ID],
+    body: { scheduleMode: 'floating', notes: null, effort: 1 },
+  });
+});
+
+it('skips a chore round with the expected occurrence in the body', async () => {
+  const { client, fake } = await connect();
+
+  await send(client, 'chore_skip', {
+    id: ID,
+    expectedNextDueAt: NOW,
+    expectedAssignedMemberId: null,
+  });
+
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['chores', ID, 'skip'],
+    body: { expectedNextDueAt: NOW, expectedAssignedMemberId: null },
+  });
+});
+
+it('sends the chat level and chore reminder lead of notifications_update', async () => {
+  const { client, fake } = await connect();
+
+  await send(client, 'notifications_update', {
+    notifyChatLevel: 'mentions',
+    choreReminderLeadDays: 1,
+  });
+
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'PATCH',
+    path: ['notifications'],
+    body: { notifyChatLevel: 'mentions', choreReminderLeadDays: 1 },
+  });
+});
+
+it('turns splitShares of an expense into cents, without the weights', async () => {
+  const { client, fake } = await connect();
+  const splitShares = [
+    { debtorMemberId: ID, shares: 2 },
+    { debtorMemberId: OTHER, shares: 1 },
+  ];
+
+  await send(client, 'expense_create', { amountCents: 1000, description: 'Rent', splitShares });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['expenses'],
+    body: {
+      amountCents: 1000,
+      description: 'Rent',
+      category: 'other',
+      currency: 'EUR',
+      splits: [
+        { debtorMemberId: ID, amountCents: 667 },
+        { debtorMemberId: OTHER, amountCents: 333 },
+      ],
+    },
+  });
+
+  await send(client, 'expense_update', { id: ID, amountCents: 100, splitShares });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'PATCH',
+    path: ['expenses', ID],
+    body: {
+      amountCents: 100,
+      splits: [
+        { debtorMemberId: ID, amountCents: 67 },
+        { debtorMemberId: OTHER, amountCents: 33 },
+      ],
+    },
+  });
+});
+
+it('turns splitShares of a fixed cost into cents and keeps the weights', async () => {
+  const { client, fake } = await connect();
+  const splitShares = [
+    { debtorMemberId: ID, shares: 3 },
+    { debtorMemberId: OTHER, shares: 2 },
+    { debtorMemberId: MEMBER_THREE, shares: 2 },
+  ];
+
+  await send(client, 'recurring_create', {
+    description: 'Rent',
+    amountCents: 100_000,
+    paidByMemberId: ID,
+    nextDueAt: NOW,
+    splitShares,
+  });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['recurring-expenses'],
+    body: expect.objectContaining({
+      splits: [
+        { debtorMemberId: ID, amountCents: 42_857, shares: 3 },
+        { debtorMemberId: OTHER, amountCents: 28_572, shares: 2 },
+        { debtorMemberId: MEMBER_THREE, amountCents: 28_571, shares: 2 },
+      ],
+    }),
+  });
+
+  await send(client, 'recurring_update', { id: ID, amountCents: 100_000, splitShares });
+  const [call] = fake.call.mock.lastCall ?? [];
+  expect(call.body.splits).toHaveLength(3);
+  expect(call.body.splitShares).toBeUndefined();
+});
+
+it('breaks a largest-remainder tie in favour of the earlier member', async () => {
+  const { client, fake } = await connect();
+  await send(client, 'recurring_create', {
+    description: 'Internet',
+    amountCents: 100,
+    paidByMemberId: ID,
+    nextDueAt: NOW,
+    splitShares: [
+      { debtorMemberId: ID, shares: 1 },
+      { debtorMemberId: OTHER, shares: 1 },
+      { debtorMemberId: MEMBER_THREE, shares: 1 },
+    ],
+  });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['recurring-expenses'],
+    body: expect.objectContaining({
+      splits: [
+        { debtorMemberId: ID, amountCents: 34, shares: 1 },
+        { debtorMemberId: OTHER, amountCents: 33, shares: 1 },
+        { debtorMemberId: MEMBER_THREE, amountCents: 33, shares: 1 },
+      ],
+    }),
   });
 });
