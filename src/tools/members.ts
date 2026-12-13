@@ -24,7 +24,24 @@ const notifyFlags = z.strictObject({
     .boolean()
     .optional()
     .describe('Receive reminders that other members send you.'),
-  notifyChat: z.boolean().optional().describe('Receive notifications for new chat messages.'),
+  notifyChat: z
+    .boolean()
+    .optional()
+    .describe(
+      'Legacy chat switch: true means all messages, false means off. Prefer notifyChatLevel, which also offers mentions only; if both are sent, notifyChatLevel wins.',
+    ),
+  notifyChatLevel: z
+    .enum(['all', 'mentions', 'off'])
+    .optional()
+    .describe(
+      'Which chat messages notify you: all messages, mentions (only messages that mention you) or off.',
+    ),
+  choreReminderLeadDays: z
+    .union([z.literal(0), z.literal(1)])
+    .optional()
+    .describe(
+      'When your assigned chores are first reminded: 0 on the due day (default), 1 also the day before.',
+    ),
   notifyEvents: z.boolean().optional().describe('Receive notifications about calendar events.'),
   notifyStatementEmail: z.boolean().optional().describe('Receive the monthly statement email.'),
   quietStartHour: z
@@ -80,7 +97,7 @@ export const memberTools = [
     name: 'member_get',
     title: 'Read a member and their open balances',
     description:
-      'Read one member (id, name, active) plus openBalances: every unsettled debt between them and each other member, with member_id, name, amount_cents, currency and direction owes (this member still owes the other) or owed (the other owes them). Use it before member_update to see what money would be left open on a move-out. For all members at once use members_list, for what others owe you use balances_get, for debts between all members dashboard_get. Read-only; unknown ids give member_not_found.',
+      'Read one member (id, name, active) plus finalMail (true when moving out would send the member one final email with their open balances; always false unless you are that member or an admin) and openBalances: every unsettled debt between them and each other member, with member_id, name, amount_cents, currency and direction owes (this member still owes the other) or owed (the other owes them). Use it before member_update to see what money would be left open on a move-out. For all members at once use members_list, for what others owe you use balances_get, for debts between all members dashboard_get. Read-only; unknown ids give member_not_found.',
     method: 'GET',
     input: z.strictObject({
       id: uuid.describe('Id of the member, from members_list.'),
@@ -156,7 +173,7 @@ export const memberTools = [
     name: 'notifications_get',
     title: 'Read notification settings',
     description:
-      'Read your own notification settings in this flat: the notify* flags per area (announcements, chores, expenses, shopping, inventory, reminders, chat, events, statement email), quietStartHour/quietEndHour (0-23 or null), pushOptIn and pushConfigured (whether the server can send push at all). Call it before notifications_update to see current values. Settings belong to the calling member only; other members cannot be read or changed. Read-only.',
+      'Read your own notification settings in this flat: the notify* flags per area (announcements, chores, expenses, shopping, inventory, reminders, chat, events, statement email), quietStartHour/quietEndHour (0-23 or null), notifyChatLevel (all, mentions or off), choreReminderLeadDays (0 on the due day, 1 also the day before), pushOptIn and pushConfigured (whether the server can send push at all). Call it before notifications_update to see current values. Settings belong to the calling member only; other members cannot be read or changed. Read-only.',
     method: 'GET',
     input: z.strictObject({}),
     path: () => ['notifications'],
@@ -165,7 +182,7 @@ export const memberTools = [
     name: 'notifications_update',
     title: 'Change notification settings',
     description:
-      'Change your own notification settings in this flat: any subset of the notify* flags, pushOptIn and quiet hours; omitted fields stay as they are. Use it to mute areas or set quiet hours; to read current values call notifications_get first. Quiet hours use Europe/Berlin time and are skipped for urgent events. pushOptIn false deletes all your push subscriptions, and true does not subscribe a device (that happens in the app). Invalid quiet hours give quiet_hours_invalid. Sending an empty object changes nothing and answers ok. Affects only the calling member and notifies nobody. Cannot change other members or flat settings (see wg_update).',
+      'Change your own notification settings in this flat: any subset of the notify* flags, the chat level (notifyChatLevel: all, mentions, off), the chore reminder lead (choreReminderLeadDays: 0 or 1), pushOptIn and quiet hours; omitted fields stay as they are. Use it to mute areas, limit chat to mentions, get chore reminders a day early or set quiet hours; to read current values call notifications_get first. Quiet hours use Europe/Berlin time and are skipped for urgent events. pushOptIn false deletes all your push subscriptions, and true does not subscribe a device (that happens in the app). Invalid quiet hours give quiet_hours_invalid. Sending an empty object changes nothing and answers ok. Affects only the calling member and notifies nobody. Cannot change other members or flat settings (see wg_update).',
     method: 'PATCH',
     idempotent: true,
     input: notifyFlags,

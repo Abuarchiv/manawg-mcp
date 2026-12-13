@@ -1,6 +1,6 @@
 # Tools, resources and prompts
 
-The reference for everything the server exposes: 87 tools, 13 resources, 4 resource templates and
+The reference for everything the server exposes: 88 tools, 13 resources, 4 resource templates and
 4 prompts. Each tool calls exactly one route of the ManaWG app API with the body that route
 accepts. A test fails when the app has a route that no tool or resource covers.
 
@@ -89,6 +89,7 @@ silent: the result carries `"_mcp": { "truncated": true, "fields": […] }`.
 | `chore_create` | Create a chore | write |
 | `chore_update` | Edit a chore | write |
 | `chore_complete` | Complete a chore | write |
+| `chore_skip` | Skip a chore round | write |
 | `chore_complete_undo` | Undo a chore completion | write |
 | `chore_delete` | Delete a chore | destructive † |
 
@@ -164,7 +165,7 @@ silent: the result carries `"_mcp": { "truncated": true, "fields": […] }`.
 | `wg_create` | Create a new flat | write |
 
 † Destructive: registered only when `MANAWG_ALLOW_DESTRUCTIVE=1` (22 tools). The hosted server
-at `mcp.manawg.com` leaves them off, so it exposes 65 tools. Besides deletions this covers actions
+at `mcp.manawg.com` leaves them off, so it exposes 66 tools. Besides deletions this covers actions
 that cannot be taken back or change who can reach the flat: `import_commit` and `import_undo`,
 `invite_revoke`, `invite_email` (it mails a join link to an outside address),
 `calendar_subscription_rotate` and `calendar_subscription_revoke`, and
@@ -201,6 +202,8 @@ overwriting:
   and `boughtAt` (or null) as `expectedBoughtAt`.
 - `shopping_update`: read `shopping_list` first and pass both `expectedUpdatedAt` and
   `expectedBoughtAt`.
+- `chore_skip` takes the same expected values as `chore_complete` and fails with
+  `chore_occurrence_changed` when the chore moved on.
 - `chore_update` takes an optional `expectedUpdatedAt` from `chores_list` or `chore_get`.
 - `chore_complete_undo`: pass back the `completion` of the `chore_complete` response and the chore
   state it returned; the app only undoes the caller's latest completion, shortly after it.
@@ -208,6 +211,13 @@ overwriting:
   action `detach` too.
 - On `chore_occurrence_changed`, `chore_changed`, `shopping_item_changed`, `announcement_changed`
   or `event_changed`, read again and decide before retrying.
+
+Splits by shares: `expense_create`, `expense_update`, `recurring_create` and `recurring_update`
+accept `splitShares` (weight 1 to 9 per member) instead of `splits`. The app checks the cents of
+a weighted split against its largest-remainder distribution, so the server computes the cents
+itself (ties go to the earlier entry). Plain expenses store cents only; a fixed cost also keeps the
+weights, so a new `amountCents` is divided again by the app. `expense_update` and `recurring_update`
+need `amountCents` with `splitShares`, because the total comes from you.
 
 Fixed costs: to book a due charge, call `expense_create` with `recurringExpenseId` and
 `expectedRecurringNextDueAt` (the template's `nextDueAt`); the app creates the expense and advances
