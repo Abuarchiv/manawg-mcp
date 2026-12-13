@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isRecord } from '../payload.js';
+import { splitByShares } from '../split-shares.js';
 import {
   amountCents,
   currency,
@@ -7,9 +8,9 @@ import {
   expenseCategory,
   imageUrl,
   isoDateTime,
+  shareList,
   splitList,
   uuid,
-  withoutId,
 } from './shared.js';
 import { defineTool } from './types.js';
 
@@ -96,7 +97,7 @@ export const financeTools = [
     name: 'expense_create',
     title: 'Create an expense',
     description:
-      'Creates one expense in the flat, paid by the caller or by paidByMemberId and divided into debtor splits whose sum must equal amountCents (otherwise splits_sum_mismatch). Use it for a new purchase or for booking a due fixed cost; to change an existing expense use expense_update, to repay a debt use cash_payment_record or settlement_commit. If someone else paid, the caller must carry a positive share (otherwise paid_by_must_include_caller). To book a due fixed cost send recurringExpenseId and expectedRecurringNextDueAt together (nextDueAt from recurring_get): the expense is created and the template advanced in one step. Side effects: posts a chat notice and notifies the other members by push, not the caller. The answer holds the created expense and a warning that is null when notifications went out normally.',
+      'Creates one expense in the flat, paid by the caller or by paidByMemberId and divided into debtor splits whose sum must equal amountCents (otherwise splits_sum_mismatch). Give the split either as splits (exact cents per member) or as splitShares (weights 1 to 9 per member, for example by room size; the cents are worked out for you with largest-remainder rounding). Use it for a new purchase or for booking a due fixed cost; to change an existing expense use expense_update, to repay a debt use cash_payment_record or settlement_commit. If someone else paid, the caller must carry a positive share (otherwise paid_by_must_include_caller). To book a due fixed cost send recurringExpenseId and expectedRecurringNextDueAt together (nextDueAt from recurring_get): the expense is created and the template advanced in one step. Side effects: posts a chat notice and notifies the other members by push, not the caller. The answer holds the created expense and a warning that is null when notifications went out normally.',
     method: 'POST',
     input: z
       .strictObject({
@@ -109,9 +110,16 @@ export const financeTools = [
         category: expenseCategory
           .default('other')
           .describe('Spending category; use other when none fits.'),
-        splits: splitList.describe(
-          'Who owes what. One entry per debtor, no duplicate members, amounts summing to amountCents.',
-        ),
+        splits: splitList
+          .optional()
+          .describe(
+            'Who owes what in cents. One entry per debtor, no duplicate members, amounts summing to amountCents. Send exactly one of splits and splitShares.',
+          ),
+        splitShares: shareList
+          .optional()
+          .describe(
+            'Split by weights instead of cents: one entry per member who takes part, no duplicate members. The total is divided in proportion to the weights, the leftover cents going to the largest remainders (ties to the earlier entry). Send exactly one of splits and splitShares.',
+          ),
         paidByMemberId: uuid
           .optional()
           .describe('Member who paid, from members_list. Omit when the caller paid.'),
@@ -141,41 +149,69 @@ export const financeTools = [
           message: 'recurringExpenseId and expectedRecurringNextDueAt only together',
           path: ['recurringExpenseId'],
         },
-      ),
+      )
+      .refine((input) => (input.splits === undefined) !== (input.splitShares === undefined), {
+        message: 'Send exactly one of splits and splitShares',
+        path: ['splits'],
+      }),
     path: () => ['expenses'],
-    body: (input) => input,
+    // The app stores cents per debtor only, so a split by shares is turned into cents here.
+    body: ({ splitShares, ...rest }) =>
+      splitShares ? { ...rest, splits: splitByShares(rest.amountCents, splitShares, false) } : rest,
   }),
   defineTool({
     name: 'expense_update',
     title: 'Edit an expense',
     description:
-      'Edits an existing expense: description, category, total amount, splits or receipt image. Only the payer may edit (otherwise not_payer). To remove an expense, use expense_delete. Send only the fields to change. A new amountCents needs the complete replacement splits in the same call (splits_required_with_amount), and the currency cannot be changed. Splits that stay the same keep their settled state. Pass expectedUpdatedAt (updatedAt from expenses_list) to refuse a stale edit: 409 expense_changed means read again and decide. Side effects: members whose share changed get a push, and the chat notice is refreshed when description or amount changes. The answer holds the updated expense.',
+      'Edits an existing expense: description, category, total amount, splits (or splitShares) or receipt image. Only the payer may edit (otherwise not_payer). To remove an expense, use expense_delete. Send only the fields to change. A new amountCents needs the complete replacement splits in the same call (splits_required_with_amount), and the currency cannot be changed. To change only the weights of a split by shares, send splitShares together with the current total as amountCents. Splits that stay the same keep their settled state. Pass expectedUpdatedAt (updatedAt from expenses_list) to refuse a stale edit: 409 expense_changed means read again and decide. Side effects: members whose share changed get a push, and the chat notice is refreshed when description or amount changes. The answer holds the updated expense.',
     method: 'PATCH',
-    input: z.strictObject({
-      id: uuid.describe('Id of the expense to edit, from expenses_list.'),
-      description: description.optional().describe('New title. Omit to keep the current one.'),
-      category: expenseCategory.optional().describe('New category. Omit to keep the current one.'),
-      amountCents: amountCents
-        .optional()
-        .describe(
-          'New total in cents. Omit to keep the current total; when set, splits must be sent too.',
+    input: z
+      .strictObject({
+        id: uuid.describe('Id of the expense to edit, from expenses_list.'),
+        description: description.optional().describe('New title. Omit to keep the current one.'),
+        category: expenseCategory
+          .optional()
+          .describe('New category. Omit to keep the current one.'),
+        amountCents: amountCents
+          .optional()
+          .describe(
+            'New total in cents. Omit to keep the current total; when set, splits or splitShares must be sent too, and splitShares needs it.',
+          ),
+        splits: splitList
+          .optional()
+          .describe(
+            'Complete replacement list of debtor shares in cents, summing to the (new) total. Omit to keep the current splits. Not together with splitShares.',
+          ),
+        splitShares: shareList
+          .optional()
+          .describe(
+            'Complete replacement split by weights (1 to 9 per member); the cents are computed from amountCents, which must be sent with it (use the current total from expenses_list when it does not change). Not together with splits.',
+          ),
+        expectedUpdatedAt: isoDateTime
+          .optional()
+          .describe(
+            'updatedAt of the expense as last read from expenses_list; guards against editing a stale version.',
+          ),
+        imageUrl: imageUrl.describe(
+          'URL of a receipt image already uploaded to this flat in the ManaWG app. Omit to keep the current image.',
         ),
-      splits: splitList
-        .optional()
-        .describe(
-          'Complete replacement list of debtor shares, summing to the (new) total. Omit to keep the current splits.',
-        ),
-      expectedUpdatedAt: isoDateTime
-        .optional()
-        .describe(
-          'updatedAt of the expense as last read from expenses_list; guards against editing a stale version.',
-        ),
-      imageUrl: imageUrl.describe(
-        'URL of a receipt image already uploaded to this flat in the ManaWG app. Omit to keep the current image.',
-      ),
-    }),
+      })
+      .refine((input) => input.splits === undefined || input.splitShares === undefined, {
+        message: 'Send only one of splits and splitShares',
+        path: ['splits'],
+      })
+      .refine((input) => input.splitShares === undefined || input.amountCents !== undefined, {
+        message: 'splitShares needs amountCents, the total the weights are applied to',
+        path: ['amountCents'],
+      }),
     path: (input) => ['expenses', input.id],
-    body: withoutId,
+    body: ({ id: _id, splitShares, amountCents, ...rest }) => ({
+      ...rest,
+      ...(amountCents === undefined ? {} : { amountCents }),
+      ...(splitShares && amountCents !== undefined
+        ? { splits: splitByShares(amountCents, splitShares, false) }
+        : {}),
+    }),
   }),
   defineTool({
     name: 'expense_delete',

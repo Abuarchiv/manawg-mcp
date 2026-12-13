@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `chore_skip` skips the current round of a chore (holiday, guests) without a completion: the chore
+  moves to its next due date and the next member. It takes the same `expectedNextDueAt` and
+  `expectedAssignedMemberId` as `chore_complete`.
+- `chore_create` and `chore_update` take `scheduleMode` (`floating` or `fixed`), `notes` (what
+  counts as done, at most 300 characters, `null` clears it) and `effort` (1 to 3). `chores_list`
+  and `chore_get` describe the new fields they return.
+- `expense_create`, `expense_update`, `recurring_create` and `recurring_update` take `splitShares`
+  (weight 1 to 9 per member) as an alternative to `splits`. The cents are computed with the app's
+  largest-remainder rule; fixed costs also send the weights, so a new amount is split again.
+- `notifications_get` and `notifications_update` cover `notifyChatLevel` (`all`, `mentions`, `off`)
+  and `choreReminderLeadDays` (`0` or `1`). `member_get` documents the new `finalMail` field.
+
+### Changed
+
+- The container image and the supported runtime move to Node 24 LTS (`engines` is `>=24 <25`).
+  CI actions are pinned to commit SHAs, and the dev-only `cross-spawn` dependency is raised to
+  7.1.2 to close open security alerts.
+
+## 0.3.1 (2026-11-26)
+
+### Changed
+
+- Updates @biomejs/biome from 2.6.5 to 2.6.8, vitest from 5.1.0 to 5.1.1, and the resolved jose release from 6.2.15 to 6.2.18.
+
 ## 0.3.0 (2026-11-19)
 
 ### Added

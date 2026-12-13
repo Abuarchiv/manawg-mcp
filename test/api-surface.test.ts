@@ -26,6 +26,10 @@ const INTENTIONALLY_UNEXPOSED: Record<string, string> = {
   'DELETE /api/wg/{}': 'deleting a flat is irreversible and stays in the app',
   'DELETE /api/wg/{}/recurring-expenses/{}':
     'duplicate of the collection route recurring_delete uses',
+  'GET /api/wg/{}/changes':
+    'sync long-poll that keeps the app UI fresh, tools read the data routes',
+  'POST /api/wg/{}/invites/current':
+    "creates the invite card of the app's solo-flat flow, member invites are not an agent task",
   'GET /api/wg/invites/{}': 'join flow for the invited person, not for a member managing the flat',
   'GET /api/wg/invites/{}/preview':
     'join flow for the invited person, not for a member managing the flat',

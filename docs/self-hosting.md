@@ -18,7 +18,7 @@ agent to [app.manawg.com](https://app.manawg.com), use the hosted server instead
 | **Secrets on the server** | Refresh token or password of that account | None |
 | **Good for** | Your own agent on your own machine or server | A public server for many users |
 
-You need Node.js 22 and pnpm 9 to run from source.
+You need Node.js 24 and pnpm 9 to run from source.
 
 ## Local setup
 
