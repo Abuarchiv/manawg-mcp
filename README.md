@@ -24,6 +24,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-abuarchiv-manawg-mcp-e34aa66e/badge.svg)](https://www.tensorblock.co/mcp/servers/github-abuarchiv-manawg-mcp-e34aa66e)
+
 [ManaWG](https://github.com/Abuarchiv/manawg) is the free, open-source app for shared flats
 (*WG*, from the German *Wohngemeinschaft*). This server lets an assistant work with your flat the
 way you do in the app: it reads what is due, books what you just paid, puts milk on the list, and
