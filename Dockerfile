@@ -22,6 +22,10 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 
+# CVE-2026-124747: the pinned Node base still ships busybox 1.38.0-r9, the fix is in r12.
+# Drop this line once the base contains the fix.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
+
 RUN addgroup -S manawg && adduser -S -G manawg manawg \
     && mkdir -p /data \
     && chown -R manawg:manawg /data /app
