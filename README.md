@@ -63,7 +63,8 @@ The assistant acts as your account, in all your flats, with the same rights you 
 - **It cannot** delete a flat, change your account or sign-in, or move money. ManaWG never moves
   money; settling up only records what you paid each other.
 - **It asks before anything it cannot undo.** Deleting or voiding something, revoking access,
-  sending a reminder or emailing an invite first asks you to confirm in your assistant (20 tools).
+  moving someone out, sending a reminder or invite email, or pushing a shopping trip first asks you
+  to confirm in your assistant (21 tools).
   An assistant that cannot ask leaves these actions to the app. The question comes from your
   client, so a client set to approve every call on its own also approves these.
 - **Clients can tell reads from writes.** Every tool is annotated with what it does to your data
@@ -114,8 +115,8 @@ describes it. Supabase Auth, which already runs the app's sign-in, is the author
 The MCP server stores nothing: it checks each token and forwards it, and the app applies the same
 membership checks as for your phone.
 
-Each tool calls exactly one route of the app API. Money is in integer cents, a write is retried
-only where the app recognises a repeated request, so nothing is booked twice, and writes that could
+Each tool calls exactly one route of the app API. Money is in integer cents, a create or update is
+retried only where the app recognises a repeated request, so nothing is booked twice, and writes that could
 race with a flatmate fail instead of overwriting (`chore_occurrence_changed`,
 `shopping_item_changed`). Errors come back as one of the app's own codes, such as
 `ManaWG request failed: splits_sum_mismatch`, with the next step where the agent can act on it.

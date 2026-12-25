@@ -84,7 +84,7 @@ export const memberTools = [
     name: 'member_get',
     title: 'Get a member and open debts',
     description:
-      'Read one member, their open debts with each other member, and whether moving them out would email them a final overview (shown only to that member or an admin). Use it before member_update to see what money stays open. For the net balance of every member use flat_summary.',
+      'Read one member, their open debts with each other member after flat-wide netting, and whether moving them out would email them a final overview (shown only to that member or an admin). Use it before member_update to see what money stays open. For the net balance of every member use flat_summary.',
     route: 'GET /members/{id}',
     input: z.strictObject({
       id: uuid.describe('Id of the member, from flat_get.'),
@@ -97,6 +97,10 @@ export const memberTools = [
       'Move a member out (active false: yourself, or others as admin) or back in (true: admin only); an admin cannot be moved out. Moving out unassigns their chores, deletes current and future absences, ends their access and push, and may email them their open balances. Debts and history stay. Check member_get first.',
     route: 'PATCH /members/{id}',
     idempotent: true,
+    confirm: ({ active }) =>
+      active
+        ? undefined
+        : 'Move this member out? They lose access, their chores are unassigned and they may get an email.',
     input: z.strictObject({
       id: uuid.describe('Id of the member, from flat_get.'),
       active: z.boolean().describe('false moves the member out, true brings them back.'),
@@ -106,7 +110,7 @@ export const memberTools = [
     name: 'invite_create',
     title: 'Create an invite link',
     description:
-      'Create an invite link, valid 14 days for up to 10 joins; the only way for flatmates to join, as the share code just addresses the flat. To email it use invite_email. Each call makes a new link. Its url lets anyone join: give it only to the user, never post it in chat or notes, and it cannot be read again.',
+      'Create an invite link, valid 14 days for up to 10 joins; the only way for flatmates to join, as the share code just addresses the flat. To email it use invite_email. Each call makes a new link, up to 20 active ones. Its url lets anyone join: give it only to the user, never post it in chat or notes, and it cannot be read again.',
     route: 'POST /invites',
     input: z.strictObject({}),
   }),

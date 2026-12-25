@@ -57,7 +57,9 @@ console.log(
   `wg_code: ${config.defaultWgCode ? mask(config.defaultWgCode) : 'only flat of the account'}`,
 );
 console.log(`auth_mode: ${config.auth.bootstrapRefreshToken ? 'refresh_token' : 'password'}`);
-console.log(`destructive_tools: ${config.allowDestructive ? 'enabled' : 'disabled'}`);
+console.log(
+  `confirmation: ${config.allowDestructive ? 'skipped (MANAWG_ALLOW_DESTRUCTIVE)' : 'asked through the client'}`,
+);
 
 const auth = createSessionController(config.auth);
 const client = createManaWgClient(config, fetch, sessionCredentials(auth));

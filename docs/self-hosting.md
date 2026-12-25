@@ -69,7 +69,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `MANAWG_BASE_URL` | yes | Origin of the ManaWG app, e.g. `https://manawg.example`. Plain `http` only for loopback, a single-label host such as a Docker service, or a private address |
+| `MANAWG_BASE_URL` | yes | Origin of the ManaWG app, e.g. `https://manawg.example`. Plain `http` only for loopback, a single-label host such as a Docker service, a `.internal` or `.localhost` name, or a private address |
 | `MANAWG_SUPABASE_URL` | yes | Supabase project URL behind the app, `https` under the same rule |
 | `MANAWG_AUTH` | no | `session` (default) or `oauth` |
 | `MANAWG_WG_CODE` | no | Default flat (8-character share code); without it the account's only flat is used |
@@ -77,7 +77,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 | `MANAWG_SUPABASE_REFRESH_TOKEN` | session, one of | Long-lived refresh token for sign-in |
 | `MANAWG_EMAIL` + `MANAWG_PASSWORD` | session, one of | Password sign-in instead of a refresh token |
 | `MANAWG_PUBLIC_URL` | oauth | Public `https` URL of the MCP endpoint, e.g. `https://mcp.manawg.example/mcp` |
-| `MANAWG_ALLOW_DESTRUCTIVE` | no | `1`/`true` runs the tools that delete or contact people without asking the user first (default off: they ask through the client) |
+| `MANAWG_ALLOW_DESTRUCTIVE` | no | `1`/`true` runs the tools marked † in [docs/tools.md](tools.md) without asking the user first (default off: they ask through the client) |
 | `MANAWG_TOOLSETS` | no | Comma-separated tool groups to register, e.g. `money,shopping,chores` (default `all`). `overview` is always on. Groups: `overview`, `members`, `money`, `recurring`, `shopping`, `supplies`, `chores`, `posts`, `chat`, `calendar` |
 | `MANAWG_SESSION_CACHE` | no | Session cache path (default `~/.config/manawg-mcp/session.json`). A cache written for another account or project is ignored |
 | `MANAWG_TRANSPORT` | no | `stdio` (default) or `http` |

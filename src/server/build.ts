@@ -34,7 +34,7 @@ function serverInstructions(registered: ReadonlySet<string>): string {
     );
   }
   lines.push(
-    '- Tools that delete data, revoke access or contact people ask the user to confirm through the client; do not ask a second time.',
+    '- Tools that delete data, revoke access, move a member out or send a reminder, invitation or shopping-trip push ask the user to confirm through the client; do not ask a second time.',
     ...(has('chat_send')
       ? ['- Agree the wording with the user before chat_send: it notifies every flatmate.']
       : []),

@@ -99,6 +99,8 @@ export const moneyTools = [
       const all = payload.expenses;
       // The page ends where the answer would outgrow the result cap, so nextOffset never skips
       // an expense that was cut; 1 KB stays free for the paging fields.
+      // ponytail: the unpaged payments list shares the budget; past roughly 500 cash payments a
+      // page holds a single expense and the cap cuts payments. Page payments if a flat gets there.
       const room =
         DEFAULT_MAX_BYTES - Buffer.byteLength(JSON.stringify({ ...payload, expenses: [] }));
       const page = fitPage(all.slice(offset, offset + limit), room - 1_000);
@@ -184,7 +186,7 @@ export const moneyTools = [
     name: 'expense_update',
     title: 'Edit an expense',
     description:
-      "Edit an expense the caller paid; send only what changes. To remove it use expense_delete. A new amountCents needs splits or splitShares; another member's settled share cannot change. Pass updatedAt from expense_list as expectedUpdatedAt. A change of total, shares or date notifies members with a share.",
+      "Edit an expense the caller paid; send only what changes. To remove it use expense_delete. A new amountCents needs splits or splitShares; another member's settled share and a moved-out member's share cannot change. Pass updatedAt from expense_list as expectedUpdatedAt. A change of total, shares or date notifies members with a share.",
     route: 'PATCH /expenses/{id}',
     input: z
       .strictObject({
@@ -266,7 +268,7 @@ export const moneyTools = [
     name: 'settlement_preview',
     title: 'Preview a settlement',
     description:
-      'Compute the net debt one member owes another and which splits a settlement would cover, changing nothing. Run it before settlement_commit or payment_record; netCents 0 means nothing is owed in that direction. For all debts owed to the caller use balance_list. The caller must be one of the two members.',
+      'Compute what one member owes another after flat-wide netting, and which splits a settlement would cover; changes nothing. Run it before settlement_commit or payment_record. netCents 0 means nothing to pay that way; no splits (no_direct_splits) means use payment_record. Can differ from balance_list. Caller must be one of the two.',
     route: 'GET /expenses/settle-batch',
     output: z.looseObject({
       currency: z.string(),
@@ -351,7 +353,7 @@ export const moneyTools = [
     name: 'balance_list',
     title: 'List debts owed to the caller',
     description:
-      'List what other members owe the caller, per debtor and currency. It omits what the caller owes (settlement_preview with the caller as fromMemberId; flat_summary has only net totals per member). Reminders and settlements net debts across the whole flat, so their amounts or pairs can differ from these.',
+      "List what other members owe the caller, per debtor and currency, from direct shares. For what the caller owes, use member_get with the caller's id. Reminders, settlements and member_get net debts across the whole flat, so their amounts or pairs can differ from these.",
     route: 'GET /reminders/balances',
     output: z.looseObject({
       balances: z.array(

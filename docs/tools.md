@@ -22,7 +22,7 @@ flat, carries `openWorldHint`.
 <!-- Generated from src/tools by test/docs-sync.test.ts: run `pnpm test -u` after changing a tool. -->
 
 90 tools in 10 groups. Effect is what a call does to the
-flat's data. † Asks first: the server asks the user to confirm through the client (20 tools).
+flat's data. † Asks first: the server asks the user to confirm through the client (21 tools).
 
 ### Overview (`overview`)
 
@@ -42,7 +42,7 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | --- | --- | --- |
 | `member_list` | List members | read |
 | `member_get` | Get a member and open debts | read |
-| `member_update` | Move a member out or back in | update |
+| `member_update` | Move a member out or back in | update † |
 | `invite_create` | Create an invite link | create |
 | `invite_list` | List active invite links | read |
 | `invite_revoke` | Revoke an invite link | delete † |
@@ -219,8 +219,9 @@ Debts are settled by hand. `settlement_commit` marks the previewed shares as pai
 `settlement_preview`). A wrong cash payment is taken back with `payment_void` and entered again.
 ManaWG never moves money.
 
-Every write carries an `Idempotency-Key`. Only routes that replay a stored answer for a repeated
-key are retried after an unclear failure, so a write is never booked twice; see [Errors](#errors).
+Every write carries an `Idempotency-Key`. After an unclear failure only deletes and the routes that
+replay a stored answer for a repeated key are retried, so a write is never booked twice; see
+[Errors](#errors).
 
 ## Results
 

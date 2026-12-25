@@ -35,12 +35,13 @@ What the server is built to withstand, and what it leaves to others:
   cookies never reach a tool result. Invite and calendar feed URLs are returned to the user's agent
   with the instruction to show them to the user only.
 - **Prompt injection through flatmates.** Names, posts, chat and descriptions are written by other
-  people. The server tells the agent to treat them as data, and the actions that cannot be undone
-  or that contact people ask the user first, through the client. A client set to approve every call
+  people. The server tells the agent to treat them as data, and the actions that delete, revoke
+  access, move someone out or send a reminder, invitation or shopping-trip push ask the user first,
+  through the client. A client set to approve every call
   removes that second line of defence.
-- **Writes booked twice or lost.** Every write carries an idempotency key, only routes that replay a
-  repeated key are retried after an unclear failure, and a write with an unknown outcome tells the
-  agent to read before trying again.
+- **Writes booked twice or lost.** Every write carries an idempotency key. After an unclear failure
+  only deletes and the routes that replay a repeated key are retried, and a write with an unknown
+  outcome tells the agent to read before trying again.
 - **Credentials at rest.** The session cache is written atomically with mode `0600` and is ignored
   when it belongs to another account or project. Upstream URLs must use `https` outside loopback
   and private networks.

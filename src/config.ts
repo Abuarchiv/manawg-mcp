@@ -93,7 +93,12 @@ PRIVATE_NETWORKS.addSubnet('fe80::', 10, 'ipv6');
 function isLocalNetworkHost(host: string): boolean {
   const bare = host.replace(/^\[|\]$/g, '');
   const version = isIP(bare);
-  if (isLoopbackHost(bare) || (version === 0 && !bare.includes('.'))) {
+  // Single-label names are Docker services; `.internal` is reserved for private networks
+  // (host.docker.internal), `.localhost` resolves to this machine.
+  if (
+    isLoopbackHost(bare) ||
+    (version === 0 && (!bare.includes('.') || /\.(internal|localhost)$/i.test(bare)))
+  ) {
     return true;
   }
   return version !== 0 && PRIVATE_NETWORKS.check(bare, version === 4 ? 'ipv4' : 'ipv6');

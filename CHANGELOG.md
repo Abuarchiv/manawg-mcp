@@ -37,7 +37,8 @@ major version from now on. Clients on 2025-11-25 keep working.
   (the calendar feed moved to `calendar`, imports to `money`, `flat_create` to `overview`).
 - Tools that cannot be undone are always registered and ask the user through the client
   (elicitation) before they run, instead of being hidden. `MANAWG_ALLOW_DESTRUCTIVE=1` now runs them
-  without asking. `flat_update`, `member_update` and `import_commit` no longer need it.
+  without asking. `flat_update` and `import_commit` no longer ask; `member_update` asks only before
+  moving someone out.
 - Resources are `manawg://current/flat`, `manawg://current/summary` and `manawg://flats`. The other
   ten resources and the four `manawg://current/{event|chore|member|recurring}/{id}` templates are
   removed; the read tools cover them.
@@ -77,8 +78,8 @@ major version from now on. Clients on 2025-11-25 keep working.
 - Input schemas mirror the app's limits (event rules up to 40000 characters, import payloads up to
   5 MiB, a maximum on every integer) and advertise ids and timestamps by `format` instead of a long
   pattern. The tool list is about 40 % smaller.
-- A write is retried after an unclear failure only on routes where the app replays a repeated
-  idempotency key; a request that never reached the app is always retried.
+- After an unclear failure a create or update is retried only on routes where the app replays a
+  repeated idempotency key; deletes are retried, and a request that never reached the app always is.
 - Long results are cut by path (`sections.expenses`), keep the newest end of the chat, and report
   what was kept and omitted. Internal ids (`wgId`, `authUserId`, `importDuplicateKey`) are removed.
 - The tool tables in [docs/tools.md](docs/tools.md) are generated from the code.
@@ -99,10 +100,16 @@ major version from now on. Clients on 2025-11-25 keep working.
   without member ids, or promised notifications the app sends only as push.
 - A retried write the app cannot recognise could be booked twice after a lost answer.
 - A session cache written for another account was reused after `MANAWG_EMAIL` changed.
+- A write the app accepted but whose answer could not be read was not reported as possibly saved,
+  and a write the app turned away as busy on every attempt was.
+- Refresh-token setups lost their session on upgrade: the cache 0.3 wrote is taken over instead of
+  replaying the spent configured token.
+- `http` upstream URLs may use `.internal` and `.localhost` names, such as `host.docker.internal`.
 - Session mode could not reach an instance from the app's Docker stack: that app names its session
   cookie after its own URL, not after the internal auth address the server signs in at.
-- `payment_void` and `shopping_trip_announce` describe where the payment id comes from and when the
-  two-hour wait applies.
+- Descriptions now say where `payment_void` gets its id, when the shopping-trip wait applies, that
+  `settlement_preview` nets debts across the flat, that moving an event's start past its end needs
+  `endsAt`, that a moved-out member's share cannot change and that a flat has at most 20 invite links.
 
 ### Security
 

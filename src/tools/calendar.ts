@@ -90,7 +90,7 @@ export const calendarTools = [
     name: 'event_update',
     title: 'Edit an event',
     description:
-      'Change an event or a whole series; only the fields you send change. For one date of a series use event_occurrence_update. Creator or admin only. Flatmates are notified when the start or all-day setting of an upcoming or repeating event changes. Read event_get first and pass updatedAt as expectedUpdatedAt.',
+      'Change an event or a whole series; only the fields you send change, and a start past the stored end needs endsAt. For one date of a series use event_occurrence_update. Creator or admin only. Flatmates are notified when the start or all-day setting of an upcoming or repeating event changes. Read event_get first and pass updatedAt as expectedUpdatedAt.',
     route: 'PATCH /events/{id}',
     input: z.strictObject({
       id: uuid.describe('Event id from event_list.'),
