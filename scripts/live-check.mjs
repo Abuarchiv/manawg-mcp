@@ -21,10 +21,6 @@ function describe(error) {
   if (error instanceof ManaWgError) {
     return `code=${error.code} status=${error.status}`;
   }
-  // The session controller signs in with a plain Error whose message is already safe to print.
-  if (error instanceof Error && error.message === 'auth_failed') {
-    return 'code=auth_failed';
-  }
   if (error instanceof Error) {
     return `unexpected=${error.name}`;
   }

@@ -2,9 +2,15 @@ import { randomUUID } from 'node:crypto';
 import type { SessionController } from '../auth/session.js';
 import { type AppConfig, SHARE_CODE_PATTERN } from '../config.js';
 import { isRecord } from '../server/results.js';
-import { DETAIL_SAFE_CODE, isSafeCode, ManaWgError } from './errors.js';
+import { isSafeCode, ManaWgError } from './errors.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/**
+ * `METHOD /path` of an app route, relative to the flat (`/api/wg/<code>`), or to `/api/wg` for
+ * account routes, e.g. `PATCH /expenses/{id}`. A tool fills a `{name}` segment from its input.
+ */
+export type Route = `${HttpMethod} /${string}`;
 
 export type QueryParams = Record<string, string | number | boolean | undefined>;
 
@@ -21,6 +27,8 @@ export type WgRequest = {
   wgCode?: string;
   /** Aborts the whole call, retries included, e.g. when the MCP client disconnects. */
   signal?: AbortSignal;
+  /** The app replays the first answer of this write to a retry with the same Idempotency-Key. */
+  replay?: boolean;
 };
 
 export type ManaWgClient = {
@@ -70,10 +78,6 @@ const MAX_AUTO_RETRY_DELAY_MS = 2_000;
 /** Everything one tool call may spend, retries and the flat lookup included (hosted limit: 60 s). */
 const CALL_DEADLINE_MS = 45_000;
 
-function truncate(value: string): string {
-  return value.length > 400 ? `${value.slice(0, 400)}…` : value;
-}
-
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) {
     return Promise.resolve();
@@ -102,14 +106,26 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-/** An update guarded by an `expected*` field must not be replayed after an unknown outcome. */
-function isGuardedUpdate(request: WgRequest): boolean {
-  const body = request.body;
-  return (
-    request.method === 'PATCH' &&
-    isRecord(body) &&
-    Object.keys(body).some((name) => name.startsWith('expected'))
-  );
+/** Whether sending the request again after a lost answer cannot apply it twice. */
+function repeatable(request: WgRequest): boolean {
+  const method = request.method ?? 'GET';
+  // Deleting twice leaves the same state; a retry that finds the row gone is answered in `send`.
+  return method === 'GET' || method === 'DELETE' || request.replay === true;
+}
+
+/** Failures that happen before a single byte of the request left: nothing reached the app. */
+const NOT_SENT_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+function neverSent(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return isRecord(cause) && NOT_SENT_CODES.has(String(cause.code));
 }
 
 function retryAfterSeconds(response: Response): number | undefined {
@@ -164,18 +180,6 @@ function jsonResponse(body: unknown): Response {
   });
 }
 
-function validationDetails(payload: unknown): string | undefined {
-  if (!isRecord(payload)) {
-    return undefined;
-  }
-  const { details } = payload;
-  if (details === undefined || details === null) {
-    return undefined;
-  }
-  const text = typeof details === 'string' ? details : JSON.stringify(details);
-  return text && text !== '{}' ? truncate(text) : undefined;
-}
-
 /** Reads a successful body: JSON, an empty body as `{}`, anything else as `{ contentType, content }`. */
 async function decodeSuccess(response: Response): Promise<unknown> {
   const contentType = response.headers.get('content-type');
@@ -205,21 +209,11 @@ async function decode(response: Response): Promise<unknown> {
     return decodeSuccess(response);
   }
   const payload = await response.json().catch(() => undefined);
-  const code = safeCode(payload, response.status);
-  const options: { details?: string; retryAfterSeconds?: number } = {};
-  if (code === DETAIL_SAFE_CODE) {
-    const details = validationDetails(payload);
-    if (details) {
-      options.details = details;
-    }
-  }
-  if (response.status === 429 || response.status === 503) {
-    const seconds = retryAfterSeconds(response);
-    if (seconds !== undefined) {
-      options.retryAfterSeconds = seconds;
-    }
-  }
-  throw new ManaWgError(code, response.status, options);
+  const seconds =
+    response.status === 429 || response.status === 503 ? retryAfterSeconds(response) : undefined;
+  throw new ManaWgError(safeCode(payload, response.status), response.status, {
+    retryAfterSeconds: seconds,
+  });
 }
 
 /** Drops an answer that will not be read, so its connection can be reused. */
@@ -335,11 +329,17 @@ export function createManaWgClient(
     try {
       response = await fetchImpl(buildUrl(request, wgCode), init);
     } catch (error) {
-      // A TimeoutError is the per-attempt timeout. Other failures are reported without their
-      // message, which can carry the upstream address.
+      // The message can carry the upstream address: it goes to the log as the cause only.
+      if (neverSent(error)) {
+        throw new ManaWgError('upstream_unreachable', 0, { cause: error });
+      }
+      // A TimeoutError is the per-attempt timeout. Either way the request may have arrived.
       const timedOut =
         deadline.aborted || (error instanceof Error && error.name === 'TimeoutError');
-      throw new ManaWgError(timedOut ? 'timeout' : 'upstream_network_error', 0);
+      throw new ManaWgError(timedOut ? 'timeout' : 'upstream_network_error', 0, {
+        cause: error,
+        unconfirmed: method !== 'GET',
+      });
     }
     await credentials?.ingest?.(response);
 
@@ -356,38 +356,38 @@ export function createManaWgClient(
     return response;
   }
 
-  /** One request with bounded retries: transient statuses, rate limits and network failures. */
+  /**
+   * One request with bounded retries: a 429 and an unreachable app always (the request never
+   * ran), a lost answer or a transient 5xx only when `repeatable`. `state.unconfirmed` records
+   * that an attempt may have been applied without us seeing its answer.
+   */
   async function send(
     request: WgRequest,
     wgCode: string | undefined,
     deadline: AbortSignal,
-    idempotencyKey?: string,
+    idempotencyKey: string | undefined,
+    state: { unconfirmed: boolean },
   ): Promise<Response> {
-    /** An earlier attempt may have reached the app without us seeing its answer. */
-    let outcomeUnknown = false;
     for (let attempt = 0; ; attempt++) {
       const fallbackMs = retryDelaysMs[attempt];
       let response: Response;
       try {
         response = await perform(request, wgCode, deadline, idempotencyKey);
       } catch (error) {
-        const retryable =
-          fallbackMs !== undefined &&
-          !deadline.aborted &&
-          error instanceof ManaWgError &&
-          (error.code === 'upstream_network_error' || error.code === 'timeout') &&
-          !isGuardedUpdate(request);
-        if (!retryable) {
+        if (!(error instanceof ManaWgError) || fallbackMs === undefined || deadline.aborted) {
           throw error;
         }
-        outcomeUnknown = true;
+        const lost = error.code === 'timeout' || error.code === 'upstream_network_error';
+        if (error.code !== 'upstream_unreachable' && !(lost && repeatable(request))) {
+          throw error;
+        }
+        state.unconfirmed ||= error.unconfirmed;
         await sleep(fallbackMs, deadline);
         continue;
       }
 
-      if (outcomeUnknown && request.method === 'DELETE' && response.status === 404) {
-        // Most delete routes keep no idempotency record: the row gone now means an earlier
-        // attempt did delete it.
+      if (state.unconfirmed && request.method === 'DELETE' && response.status === 404) {
+        // The row is gone after an attempt whose answer was lost: that attempt deleted it.
         const code = safeCode(await peekJson(response), response.status);
         if (code !== 'wg_not_found') {
           await discard(response);
@@ -396,13 +396,11 @@ export function createManaWgClient(
       }
 
       const delay = fallbackMs === undefined ? undefined : nextDelay(response, fallbackMs);
-      // A 5xx may come after the update was committed, and the replay would then trip over
-      // its own expected* guard. Only a 429 is safe to repeat: the request never ran.
-      if (delay === undefined || (isGuardedUpdate(request) && response.status !== 429)) {
+      if (delay === undefined || (response.status !== 429 && !repeatable(request))) {
         return response;
       }
       if (response.status !== 429) {
-        outcomeUnknown = true;
+        state.unconfirmed ||= (request.method ?? 'GET') !== 'GET';
       }
       await discard(response);
       if (delay > 0) {
@@ -423,6 +421,8 @@ export function createManaWgClient(
         { path: ['mine'], scope: 'account' },
         undefined,
         AbortSignal.timeout(CALL_DEADLINE_MS),
+        undefined,
+        { unconfirmed: false },
       )
         .then(decode)
         .then(onlyWgCode),
@@ -464,16 +464,29 @@ export function createManaWgClient(
       const wgCode = await wgCodeFor(request, deadline);
       const isWrite = (request.method ?? 'GET') !== 'GET';
       const idempotencyKey = isWrite ? randomUUID() : undefined;
+      const state = { unconfirmed: false };
       try {
-        const payload = await decode(await send(request, wgCode, deadline, idempotencyKey));
+        const payload = await decode(await send(request, wgCode, deadline, idempotencyKey, state));
         if (request.scope === 'account' && isWrite) {
           // A new flat (wg_create) means the account may no longer have just one.
           onlyWgStore.delete(onlyWgKey);
         }
         return payload;
       } catch (error) {
-        if (error instanceof ManaWgError && MEMBERSHIP_GONE_CODES.has(error.code)) {
+        if (!(error instanceof ManaWgError)) {
+          throw error;
+        }
+        if (MEMBERSHIP_GONE_CODES.has(error.code)) {
           onlyWgStore.delete(onlyWgKey);
+        }
+        // A 503 is the app's own "busy, nothing done"; other 5xx may come after the commit.
+        const lateFailure = error.status >= 500 && error.status !== 503;
+        if (isWrite && !error.unconfirmed && (state.unconfirmed || lateFailure)) {
+          throw new ManaWgError(error.code, error.status, {
+            retryAfterSeconds: error.retryAfterSeconds,
+            unconfirmed: true,
+            cause: error.cause,
+          });
         }
         throw error;
       }

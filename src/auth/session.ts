@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ManaWgError } from '../app/errors.js';
 import { DEFAULT_TIMEOUT_MS, type SupabaseAuthConfig } from '../config.js';
 
 /** Cookie format of `@supabase/ssr`: `base64-<base64url(JSON)>`, chunked at this many characters. */
@@ -161,7 +162,7 @@ function sessionAfterSetCookies(
   return next;
 }
 
-const authFailed = (cause: unknown): Error => new Error('auth_failed', { cause });
+const authFailed = (cause: unknown): ManaWgError => new ManaWgError('auth_failed', 401, { cause });
 
 /** How long a refused refresh waits for the sibling that won the race to write its session. */
 const ROTATION_WAIT_MS = 1_000;

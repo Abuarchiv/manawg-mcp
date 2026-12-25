@@ -33,13 +33,13 @@ instance and needs the env file described in the
 ## Rules for changes
 
 - **Follow the app's API.** A tool calls exactly one app route with the body the route accepts.
-  When the app changes a route, update the tool, its input schema and `test/fixtures/app-routes.json`
-  together.
+  When the app changes, regenerate `src/app/contract.json` with
+  `node scripts/app-contract.mjs <path-to-manawg-app>` and update the affected tools with it.
 - **Destructive tools stay gated.** Anything that deletes or cannot be undone registers only with
   `MANAWG_ALLOW_DESTRUCTIVE=1` and carries `destructiveHint`.
-- **No upstream text in errors.** A failure maps to a code from the allowlist in `src/errors.ts`,
-  or to a status-derived code such as `upstream_http_<status>`. Only `validation_errors` carries a
-  truncated detail.
+- **No upstream text in errors.** A failure maps to an error code the app's source contains
+  (`src/app/contract.json`) or one the server raises itself (`src/app/errors.ts`), or to a
+  status-derived code such as `upstream_http_<status>`. Nothing else from an error body is passed on.
 - **Changelog.** Note user-visible changes under the unreleased version in
   [CHANGELOG.md](CHANGELOG.md).
 

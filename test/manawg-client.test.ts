@@ -146,7 +146,12 @@ it.each([502, 503, 504])(
       .mockResolvedValueOnce(jsonResponse({ item: { id: '1' } }));
     const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
 
-    await client.call({ path: ['shopping'], method: 'POST', body: { name: 'Milch' } });
+    await client.call({
+      path: ['shopping'],
+      method: 'POST',
+      body: { name: 'Milch' },
+      replay: true,
+    });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const firstHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Headers;
@@ -154,6 +159,36 @@ it.each([502, 503, 504])(
     expect(firstHeaders.get('idempotency-key')).toBe(secondHeaders.get('idempotency-key'));
   },
 );
+
+it('does not repeat a write the app cannot replay, and says it may be saved', async () => {
+  const fetchMock = answering({}, 502);
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['invites'], method: 'POST', body: {} })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(thrown).toMatchObject({ code: 'internal_error', unconfirmed: true });
+});
+
+it('retries a write that never reached the app and does not call a missing row deleted', async () => {
+  const refused = Object.assign(new TypeError('fetch failed'), {
+    cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+  });
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(refused)
+    .mockResolvedValueOnce(jsonResponse({ error: 'not_found', code: 'item_not_found' }, 404));
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['shopping', 'x'], method: 'DELETE' })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(thrown).toMatchObject({ code: 'item_not_found', unconfirmed: false });
+});
 
 it('retries reads on a transient status and fails after the attempts', async () => {
   const fetchMock = answering({}, 503);
@@ -262,26 +297,6 @@ it('keeps retry-after seconds from rate limits', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(thrown).toBeInstanceOf(ManaWgError);
   expect((thrown as ManaWgError).retryAfterSeconds).toBe(17);
-  expect((thrown as ManaWgError).details).toBeUndefined();
-});
-
-it('forwards validation details but not the rest of the error body', async () => {
-  const fetchMock = answering(
-    {
-      error: `secret:${SECRET}`,
-      code: 'validation_errors',
-      details: { errors: [{ path: 'name', message: 'too short' }] },
-    },
-    400,
-  );
-  const client = createManaWgClient(validConfig, fetchMock);
-
-  const thrown = await client
-    .call({ path: ['shopping'], method: 'POST', body: {} })
-    .catch((error: unknown) => error);
-
-  expect((thrown as ManaWgError).details).toContain('too short');
-  expect(String((thrown as ManaWgError).message)).not.toContain(SECRET);
 });
 
 it('answers with the status code when an error body is not JSON', async () => {

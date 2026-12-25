@@ -1,11 +1,5 @@
 import type { z } from 'zod';
-import type { HttpMethod, QueryParams, RequestScope } from '../app/client.js';
-
-/**
- * `METHOD /path` of the app route a tool calls, relative to the flat (`/api/wg/<code>`), or to
- * `/api/wg` for account tools. A `{name}` segment takes the input field of that name.
- */
-export type Route = `${HttpMethod} /${string}`;
+import type { HttpMethod, QueryParams, RequestScope, Route } from '../app/client.js';
 
 type ToolGate = 'destructive';
 

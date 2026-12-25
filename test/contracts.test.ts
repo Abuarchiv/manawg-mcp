@@ -18,9 +18,9 @@ const send = (client: Client, name: string, args: Record<string, unknown>) =>
 
 async function connect({ allowDestructive = true } = {}) {
   const fake = { call: vi.fn().mockResolvedValue({}) };
-  // The cancel signal is plumbing, not part of the request shape the app sees.
+  // The cancel signal and the replay flag steer the client; the app sees neither.
   const server = buildServer(
-    { call: ({ signal: _signal, ...request }: WgRequest) => fake.call(request) },
+    { call: ({ signal: _signal, replay: _replay, ...request }: WgRequest) => fake.call(request) },
     { allowDestructive },
   );
   const client = await connectClient(server, 'contracts');

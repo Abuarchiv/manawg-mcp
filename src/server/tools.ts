@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ManaWgClient, WgRequest } from '../app/client.js';
+import { isReplayRoute } from '../app/contract.js';
 import { reportFailure } from '../app/errors.js';
 import { SHARE_CODE_PATTERN } from '../config.js';
 import { routeMethod, type ToolDef, toRequest } from '../tools/define.js';
@@ -44,6 +45,7 @@ export function registerTool(server: McpServer, client: ManaWgClient, def: ToolD
         signal: ctx.mcpReq.signal,
         wgCode,
         scope: def.scope,
+        replay: isReplayRoute(def.route, def.scope),
       };
       try {
         const upstream = await client.call(request);

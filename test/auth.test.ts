@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ManaWgError } from '../src/app/errors.js';
 import {
   createSessionController,
   MAX_CHUNK_SIZE,
@@ -202,7 +203,8 @@ it('keeps the cause of a failed token request out of the message', async () => {
 
   const error = await controller.cookieHeader().catch((caught: unknown) => caught);
 
-  expect(error).toMatchObject({ message: 'auth_failed', cause: outage });
+  expect(error).toMatchObject({ code: 'auth_failed', cause: outage });
+  expect((error as Error).message).not.toContain('secrets');
 });
 
 it('refuses a token answer that carries no tokens', async () => {
@@ -527,7 +529,7 @@ it('gives up on a hung token request and retries on the next call', async () => 
 
   const first = await controller
     .cookieHeader()
-    .catch((error: unknown) => (error instanceof Error ? error.message : ''));
+    .catch((error: unknown) => (error instanceof ManaWgError ? error.code : ''));
   expect(first).toBe('auth_failed');
 
   await expect(controller.cookieHeader()).resolves.toContain(KEY);
