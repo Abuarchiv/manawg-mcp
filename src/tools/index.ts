@@ -2,29 +2,27 @@ import { calendarTools } from './calendar.js';
 import { chatTools } from './chat.js';
 import { choreTools } from './chores.js';
 import type { ToolDef } from './define.js';
-import { householdTools } from './household.js';
 import { memberTools } from './members.js';
-import { financeTools } from './money.js';
+import { moneyTools } from './money.js';
 import { overviewTools } from './overview.js';
-import { noteTools } from './posts.js';
+import { postTools } from './posts.js';
 import { recurringTools } from './recurring.js';
 import { shoppingTools } from './shopping.js';
-import { inventoryTools } from './supplies.js';
+import { supplyTools } from './supplies.js';
 import { TOOLSET_NAMES, type ToolsetName, toolsetEnabled } from './toolsets.js';
 
 /** The tools of each MANAWG_TOOLSETS group (names in ../toolsets.ts). */
 const TOOLSETS = {
   overview: overviewTools,
-  money: financeTools,
+  members: memberTools,
+  money: moneyTools,
   recurring: recurringTools,
   shopping: shoppingTools,
-  supplies: inventoryTools,
+  supplies: supplyTools,
   chores: choreTools,
-  notes: noteTools,
+  posts: postTools,
   chat: chatTools,
   calendar: calendarTools,
-  members: memberTools,
-  household: householdTools,
 } as const satisfies Record<ToolsetName, ToolDef[]>;
 
 /** A tool together with the MANAWG_TOOLSETS group it was registered under. */

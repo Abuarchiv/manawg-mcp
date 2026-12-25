@@ -6,7 +6,7 @@ it('tells the model the code, the next step and the retry delay, but not unrelat
     'ManaWG request failed: too_many_requests retry_after_s=7',
   );
   expect(describeError(new ManaWgError('wg_code_required', 400))).toBe(
-    'ManaWG request failed: wg_code_required (the account belongs to several flats: call wg_list and pass wgCode)',
+    'ManaWG request failed: wg_code_required (the account belongs to several flats: call flat_list and pass wgCode)',
   );
 });
 

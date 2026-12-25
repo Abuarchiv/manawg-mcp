@@ -49,7 +49,7 @@ export const RESOURCE_DEFS: ResourceDef[] = [
     name: 'expenses',
     title: 'Expenses and splits',
     description:
-      'Newest expenses with debtor splits and payments; the list is capped at 100 entries (_mcp.truncated), the full list is in expenses_list with limit/offset.',
+      'Newest expenses with debtor splits and payments; the list is capped at 100 entries (_mcp.truncated), the full list is in expense_list with limit/offset.',
     path: ['expenses'],
     limits: { maxItems: 100, maxBytes: 40_000 },
   }),

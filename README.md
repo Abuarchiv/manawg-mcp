@@ -42,7 +42,7 @@ sign in to ManaWG and allow the assistant. There is no key to copy and nothing t
 | **Cursor, VS Code, others** | Add a streamable HTTP server with the URL `https://mcp.manawg.com/mcp` |
 
 No ManaWG account yet? Create one and a flat at [app.manawg.com](https://app.manawg.com), or let
-the assistant call `wg_create` once you are signed in.
+the assistant call `flat_create` once you are signed in.
 
 ### Things to ask
 
@@ -63,23 +63,23 @@ The assistant acts as your account, in all your flats, with the same rights you 
 - **It cannot** delete a flat, change your account or sign-in, or move money. ManaWG never moves
   money; settling up only records what you paid each other.
 - **It asks before anything it cannot undo.** Deleting or voiding something, revoking access,
-  sending a reminder or emailing an invite first asks you to confirm in your assistant (19 tools).
+  sending a reminder or emailing an invite first asks you to confirm in your assistant (18 tools).
   An assistant that cannot ask leaves these actions to the app. Read tools carry `readOnlyHint`,
   so clients can ask before every other call.
 - **You stay in control.** Every assistant you connected is listed in the app under
   Settings → Access, and you can disconnect each one there.
 
-The full list of 88 tools, 13 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
+The full list of 86 tools, 13 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
 
 | Area | Examples |
 | --- | --- |
-| Overview | `wg_overview`, `dashboard_get`, `activity_get`, `export_get` |
-| Money | `expense_create`, `balances_get`, `settlement_preview`, `cash_payment_record` |
+| Overview | `flat_get`, `flat_summary`, `activity_list`, `flat_export` |
+| Money | `expense_create`, `balance_list`, `settlement_preview`, `payment_record` |
 | Fixed costs | `recurring_list`, `recurring_create`, `recurring_advance` |
-| Shopping and supplies | `shopping_add`, `shopping_set_bought`, `shopping_update`, `inventory_consume` |
-| Cleaning rota | `chores_list`, `chore_get`, `chore_complete`, `chore_complete_undo` |
-| Noticeboard and chat | `note_create`, `chore_swap_request`, `note_comment`, `chat_send`, `chat_unread` |
-| Calendar and absences | `events_list`, `event_create`, `event_occurrence_change`, `absence_create` |
+| Shopping and supplies | `shopping_add`, `shopping_set_bought`, `shopping_update`, `supply_consume` |
+| Cleaning rota | `chore_list`, `chore_get`, `chore_complete`, `chore_complete_undo` |
+| Noticeboard and chat | `post_create`, `post_comment_create`, `chat_send`, `chat_unread_count` |
+| Calendar and absences | `event_list`, `event_create`, `event_occurrence_change`, `absence_create` |
 | Flatmates and imports | `invite_create`, `invite_email`, `import_preview`, `import_undo` |
 | Prompts | `daily_brief`, `shopping_run`, `payment_reminder`, `settlement_plan` |
 

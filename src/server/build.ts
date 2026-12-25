@@ -25,10 +25,10 @@ type ServerOptions = {
  */
 function serverInstructions(registered: ReadonlySet<string>): string {
   const has = (name: string) => registered.has(name);
-  const recorders = ['settlement_commit', 'cash_payment_record'].filter(has);
+  const recorders = ['settlement_commit', 'payment_record'].filter(has);
   const lines = [
-    '- Start with wg_overview: it names the flat, its members and you (currentMember). Use member ids from there; never guess them.',
-    '- If the account belongs to several flats, call wg_list and pass the code as wgCode to every call. With one flat, leave wgCode out.',
+    '- Start with flat_get: it names the flat, its members and you (currentMember). Use member ids from there; never guess them.',
+    '- If the account belongs to several flats, call flat_list and pass the code as wgCode to every call. With one flat, leave wgCode out.',
     '- Money is in integer cents (amountCents). Expense splits must add up to amountCents exactly.',
     '- Writes that take expected* fields guard against concurrent edits: read first, pass the values unchanged, and on a *_changed error read again and ask before retrying.',
   ];

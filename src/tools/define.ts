@@ -26,10 +26,21 @@ type ToolSpec<TInput extends z.ZodObject> = {
    */
   confirm?(input: z.output<TInput>): string | undefined;
   scope?: RequestScope;
-  /** Overrides the `readOnlyHint` derived from the method (e.g. a side-effect-free POST). */
-  readOnly?: boolean;
-  /** Marks a non-GET tool as idempotent: repeating the call with the same input changes nothing more. */
+  /** What the call does to the flat's data, when the method says otherwise (see `toolEffect`). */
+  effect?: Effect;
+  /** Repeating the call with the same input changes nothing more; reads and deletes are by default. */
   idempotent?: boolean;
+  /** The call reaches people outside the flat, such as an email to an address. */
+  openWorld?: true;
+};
+
+export type Effect = 'read' | 'create' | 'update' | 'delete';
+
+const EFFECT_OF_METHOD: Record<HttpMethod, Effect> = {
+  GET: 'read',
+  POST: 'create',
+  PATCH: 'update',
+  DELETE: 'delete',
 };
 
 export type ToolDef = ToolSpec<z.ZodObject>;
@@ -40,6 +51,10 @@ export function defineTool<TInput extends z.ZodObject>(spec: ToolSpec<TInput>): 
 
 export function routeMethod(route: Route): HttpMethod {
   return route.slice(0, route.indexOf(' ')) as HttpMethod;
+}
+
+export function toolEffect(def: ToolDef): Effect {
+  return def.effect ?? EFFECT_OF_METHOD[routeMethod(def.route)];
 }
 
 /** The app request for a validated tool input (without `wgCode`). */

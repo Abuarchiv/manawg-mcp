@@ -468,7 +468,7 @@ export function createManaWgClient(
       try {
         const payload = await decode(await send(request, wgCode, deadline, idempotencyKey, state));
         if (request.scope === 'account' && isWrite) {
-          // A new flat (wg_create) means the account may no longer have just one.
+          // A new flat (flat_create) means the account may no longer have just one.
           onlyWgStore.delete(onlyWgKey);
         }
         return payload;

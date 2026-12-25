@@ -50,7 +50,7 @@ export function isSafeCode(value: unknown): value is string {
 
 /** What the model should do next, for codes it can resolve itself. */
 const NEXT_STEP: Record<string, string> = {
-  wg_code_required: 'the account belongs to several flats: call wg_list and pass wgCode',
+  wg_code_required: 'the account belongs to several flats: call flat_list and pass wgCode',
   no_wg_membership: 'the account belongs to no flat yet: create or join one in the ManaWG app',
   upstream_unreachable: 'the ManaWG app could not be reached, nothing was changed: try again later',
   confirmation_declined: 'the user did not confirm, nothing was changed',

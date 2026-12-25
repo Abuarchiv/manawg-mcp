@@ -232,7 +232,7 @@ it('narrows the tool list to MANAWG_TOOLSETS and keeps overview', () => {
   }).toolsets;
   expect(toolsets).toEqual(['money', 'shopping']);
   const names = selectTools(TOOL_DEFS, toolsets).map((tool) => tool.name);
-  expect(names).toContain('wg_overview');
+  expect(names).toContain('flat_get');
   expect(names).toContain('expense_create');
   expect(names).toContain('shopping_add');
   expect(names).not.toContain('chat_send');
@@ -287,7 +287,7 @@ it.each([
     new RegExp(`\\b${name}\\b`).test(instructions),
   );
 
-  expect(instructions).toContain('wg_overview');
+  expect(instructions).toContain('flat_get');
   expect(named.filter((name) => !listed.has(name))).toEqual([]);
 
   await client.close();

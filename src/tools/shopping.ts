@@ -33,7 +33,7 @@ export const shoppingTools = [
     name: 'shopping_list',
     title: 'Read the shopping list',
     description:
-      "Read the flat's shopping list: every open item (oldest first), followed by the most recently bought items (newest first, capped at about 1000). Each item has id, name, quantity, addedBy/addedByName, boughtBy, boughtAt (null while open) and updatedAt. Call it first to get the id (for shopping_set_bought and shopping_remove) and the updatedAt and boughtAt that shopping_set_bought requires, or to check for an open duplicate before shopping_add. For supplies stock instead of things to buy, use inventory_list.",
+      "Read the flat's shopping list: every open item (oldest first), followed by the most recently bought items (newest first, capped at about 1000). Each item has id, name, quantity, addedBy/addedByName, boughtBy, boughtAt (null while open) and updatedAt. Call it first to get the id (for shopping_update and shopping_delete) and the updatedAt and boughtAt that shopping_update requires, or to check for an open duplicate before shopping_add. For supplies stock instead of things to buy, use supply_list.",
     route: 'GET /shopping',
     input: z.strictObject({}),
   }),
@@ -41,7 +41,7 @@ export const shoppingTools = [
     name: 'shopping_add',
     title: 'Add a shopping item',
     description:
-      "Add one item to the flat's shared shopping list, optionally with a quantity. Use it when something needs to be bought; to tick off an existing item use shopping_set_bought, and to track household stock use inventory_add. Every other member gets a notification (a system notice and a push; the caller is excluded). Fails with 409 shopping_item_duplicate when an open item with the same name already exists, so read shopping_list first instead of retrying. Rate limited per member (too_many_requests with retry_after_s). Returns the created item.",
+      "Add one item to the flat's shared shopping list, optionally with a quantity. Use it when something needs to be bought; to tick off an existing item use shopping_update, and to track household stock use supply_add. Every other member gets a notification (a system notice and a push; the caller is excluded). Fails with 409 shopping_item_duplicate when an open item with the same name already exists, so read shopping_list first instead of retrying. Rate limited per member (too_many_requests with retry_after_s). Returns the created item.",
     route: 'POST /shopping',
     input: z.strictObject({
       name: itemName,
@@ -55,29 +55,18 @@ export const shoppingTools = [
     }),
   }),
   defineTool({
-    name: 'shopping_set_bought',
-    title: 'Mark an item as bought',
-    description:
-      "Mark one open item as bought, or put a bought item back on the open list (bought=false). Any member may do it. It only changes the bought state: to rename the item or change its quantity use shopping_update, and to delete it use shopping_remove. Uses optimistic locking: call shopping_list first and pass the item's updatedAt and boughtAt unchanged. If someone changed the item in between, the call fails with 409 shopping_item_changed and nothing is written: read the list again and decide again. If the item is already in the requested state the call succeeds without changes. Marking as bought records the caller as boughtBy and sets boughtAt to now; reopening clears both. Reopening can fail with 409 shopping_item_duplicate when another open item has the same name. Returns the updated item; item_not_found for an unknown id.",
-    route: 'PATCH /shopping/{id}',
-    input: z.strictObject({
-      id: uuid.describe('Id of the shopping item, from shopping_list.'),
-      bought: z
-        .boolean()
-        .describe('true marks the item as bought by the caller; false reopens a bought item.'),
-      expectedUpdatedAt,
-      expectedBoughtAt,
-    }),
-  }),
-  defineTool({
     name: 'shopping_update',
-    title: 'Edit a shopping item',
+    title: 'Tick off or edit a shopping item',
     description:
-      "Rename a shopping item or change or clear its quantity, for example to fix a typo or a wrong amount, keeping its id, adder and bought state. Any member may do it. Send only the fields to change, at least one of name and quantity. To tick an item off or reopen it use shopping_set_bought; to delete it use shopping_remove. Uses optimistic locking: call shopping_list first and pass the item's updatedAt and boughtAt unchanged. If someone changed the item in between, the call fails with 409 shopping_item_changed and nothing is written: read the list again and decide again. Renaming to the name of another open item fails with 409 shopping_item_duplicate. Nobody is notified. Returns the updated item; item_not_found for an unknown id.",
+      "Mark an item as bought (bought true), put it back on the list (bought false), or rename it or change its quantity; send only what changes. Any member may do it. Pass updatedAt and boughtAt from shopping_list unchanged: if someone changed the item since, 409 shopping_item_changed and nothing is written, so read the list again. Ticking off records the caller as boughtBy. Reopening or renaming onto another open item's name gives 409 shopping_item_duplicate. Nobody is notified. Returns the updated item.",
     route: 'PATCH /shopping/{id}',
     input: z
       .strictObject({
         id: uuid.describe('Id of the shopping item, from shopping_list.'),
+        bought: z
+          .boolean()
+          .optional()
+          .describe('true marks the item as bought by the caller; false reopens a bought item.'),
         name: itemName.optional().describe('New item name. Omit to keep the current one.'),
         quantity: z
           .string()
@@ -91,16 +80,17 @@ export const shoppingTools = [
         expectedUpdatedAt,
         expectedBoughtAt,
       })
-      .refine((input) => input.name !== undefined || input.quantity !== undefined, {
-        message: 'Send at least one of name and quantity',
-        path: ['name'],
-      }),
+      .refine(
+        (input) =>
+          input.bought !== undefined || input.name !== undefined || input.quantity !== undefined,
+        { message: 'Send at least one of bought, name and quantity', path: ['bought'] },
+      ),
   }),
   defineTool({
-    name: 'shopping_remove',
+    name: 'shopping_delete',
     title: 'Remove a shopping item',
     description:
-      'Permanently delete a single shopping item, open or bought, for example one added by mistake. Only the member who added the item or a flat admin may do it, otherwise 403 not_owner; unknown id gives item_not_found. It cannot be undone and nobody is notified. To only tick an item off, use shopping_set_bought; to wipe all bought items at once, use shopping_clear_bought. Returns { deleted: true }.',
+      'Permanently delete a single shopping item, open or bought, for example one added by mistake. Only the member who added the item or a flat admin may do it, otherwise 403 not_owner; unknown id gives item_not_found. It cannot be undone and nobody is notified. To only tick an item off, use shopping_update; to wipe all bought items at once, use shopping_clear_bought. Returns { deleted: true }.',
     route: 'DELETE /shopping/{id}',
     confirm: () => 'Remove this item from the shopping list?',
     input: z.strictObject({
@@ -111,7 +101,7 @@ export const shoppingTools = [
     name: 'shopping_clear_bought',
     title: 'Clear bought items (admin)',
     description:
-      "Permanently delete all bought items of the flat's shopping list in one step, leaving open items untouched. Flat admins only, otherwise 403 not_admin. It cannot be undone and nobody is notified. Use it to tidy up the bought history; to delete one item use shopping_remove. Rate limited (too_many_requests with retry_after_s). Returns { deleted: <number of items removed> }.",
+      "Permanently delete all bought items of the flat's shopping list in one step, leaving open items untouched. Flat admins only, otherwise 403 not_admin. It cannot be undone and nobody is notified. Use it to tidy up the bought history; to delete one item use shopping_delete. Rate limited (too_many_requests with retry_after_s). Returns { deleted: <number of items removed> }.",
     route: 'DELETE /shopping',
     confirm: () => 'Remove every bought item from the shopping list?',
     input: z.strictObject({}),

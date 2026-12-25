@@ -18,7 +18,7 @@ const templateId = uuid.describe(
 const templateCurrency =
   'Fixed-cost templates are always in EUR, which is the only accepted value (the app rejects others with recurring_currency_unsupported). Omit it.';
 const templateSplits =
-  'Who owes what per charge in cents, one entry per member. Amounts must add up to amountCents. Member ids come from members_list. Use splits or splitShares, not both.';
+  'Who owes what per charge in cents, one entry per member. Amounts must add up to amountCents. Member ids come from member_list. Use splits or splitShares, not both.';
 const templateShares =
   'Split by weights (1 to 9 per member, for example by room size) instead of cents: one entry per member who takes part. The cents are computed from amountCents with largest-remainder rounding, and the template keeps the weights, so a later change of amountCents is split again automatically. Use splits or splitShares, not both.';
 const expectedDueAt =
@@ -42,7 +42,7 @@ export const recurringTools = [
     name: 'recurring_list',
     title: 'Read fixed costs',
     description:
-      'List all fixed-cost templates (recurring expenses such as rent or internet) of the flat, ordered by nextDueAt, at most 500. Use it to find a template id or to see what is due next; use recurring_get for a single template and expenses_list for charges that were already booked. Read-only. Each entry has description, category, amountCents, paidByMemberId, intervalMonths, nextDueAt, pausedAt (null when active) and splits (debtorMemberId, amountCents and, for a split by shares, the weight in shares); currency is always EUR.',
+      'List all fixed-cost templates (recurring expenses such as rent or internet) of the flat, ordered by nextDueAt, at most 500. Use it to find a template id or to see what is due next; use recurring_get for a single template and expense_list for charges that were already booked. Read-only. Each entry has description, category, amountCents, paidByMemberId, intervalMonths, nextDueAt, pausedAt (null when active) and splits (debtorMemberId, amountCents and, for a split by shares, the weight in shares); currency is always EUR.',
     route: 'GET /recurring-expenses',
     input: z.strictObject({}),
   }),
@@ -72,7 +72,7 @@ export const recurringTools = [
           'Amount of each charge in cents of EUR, for example 85000 for 850.00 EUR.',
         ),
         paidByMemberId: uuid.describe(
-          'Member who pays the charge and is owed the money back, from members_list. Usually the tenant who pays the landlord.',
+          'Member who pays the charge and is owed the money back, from member_list. Usually the tenant who pays the landlord.',
         ),
         nextDueAt: isoDateTime.describe(
           'When the first charge is due, ISO 8601 with offset. May lie up to 366 days in the past (then the app books the missed cycles) and up to 10 years ahead; later dates keep this day of the month.',
@@ -111,7 +111,7 @@ export const recurringTools = [
             'New amount per charge in cents of EUR. If you change it, also send splits that add up to it unless the current splits already do; a template split by shares is divided again by the app.',
           ),
         currency: z.literal('EUR').optional().describe(templateCurrency),
-        paidByMemberId: uuid.optional().describe('New paying member, from members_list.'),
+        paidByMemberId: uuid.optional().describe('New paying member, from member_list.'),
         intervalMonths: intervalMonths
           .optional()
           .describe('New number of months between charges, for example 1 monthly or 12 yearly.'),

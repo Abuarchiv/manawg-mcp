@@ -66,7 +66,7 @@ async function smoke() {
     if (serverInfo?.name !== 'manawg-mcp') {
       await fail(`unexpected serverInfo ${JSON.stringify(serverInfo ?? null)}`);
     }
-    if (!client.getInstructions()?.includes('wg_overview')) {
+    if (!client.getInstructions()?.includes('flat_get')) {
       await fail('initialize carries no server instructions');
     }
     console.log(`[${label}] initialize: ok`);

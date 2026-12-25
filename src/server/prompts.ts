@@ -27,10 +27,10 @@ export const PROMPT_DEFS: PromptDef[] = [
     render: (args) => `Write a compact daily brief for the flat.
 
 Steps:
-1. dashboard_get for balances, spending, open shopping, due chores and flat health.
-2. activity_get for changes since the last brief.
-3. shopping_list and chores_list for open items.
-4. events_list and absences_list for the next events and absences.
+1. flat_summary for balances, spending, open shopping, due chores and flat health.
+2. activity_list for changes since the last brief.
+3. shopping_list and chore_list for open items.
+4. event_list and absence_list for the next events and absences.
 
 Answer in the language of the conversation, at most 10 bullets, no tables:
 - balances and notable expenses
@@ -52,12 +52,12 @@ Invent nothing: every bullet must come from a tool answer; mark missing data bri
 
 Steps:
 1. shopping_list for all open and bought items.
-2. inventory_list to check what is already in stock.
+2. supply_list to check what is already in stock.
 
 Answer in the language of the conversation:
 - a checklist by category or shop, open items first
 - per item: quantity, who added it, and "already in stock" where that applies
-- at the end: bought items that should be marked done with shopping_set_bought
+- at the end: bought items that should be marked done with shopping_update
 
 Change nothing: only plan, do not call any shopping tools.`,
   },
@@ -70,8 +70,8 @@ Change nothing: only plan, do not call any shopping tools.`,
     render: (args) => `Write a friendly payment reminder for the flat.
 
 Steps:
-1. balances_get for open balances.
-2. reminders_list to avoid repeating reminders already sent.
+1. balance_list for open balances.
+2. reminder_list to avoid repeating reminders already sent.
 
 Answer in the language of the conversation:
 - greeting and subject
@@ -89,13 +89,13 @@ IMPORTANT: return only the draft. Do not call reminder_send before the user expl
     render: () => `Suggest the smallest set of payments that settles the flat.
 
 Steps:
-1. dashboard_get (balances) for the balances of the whole flat; balances_get only shows what others owe the caller.
+1. flat_summary (balances) for the balances of the whole flat; balance_list only shows what others owe the caller.
 2. settlement_preview per direction (fromMemberId → toMemberId) for the settlement the server computes.
 
 Answer in the language of the conversation:
 - a table: from → amount → to
 - the number of transfers and whether any falls below the minimum amount
-- explain any difference between dashboard_get and settlement_preview
+- explain any difference between flat_summary and settlement_preview
 
 IMPORTANT: do not call settlement_commit. The plan is only a suggestion; carrying it out needs explicit approval.`,
   },

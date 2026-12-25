@@ -12,7 +12,7 @@ import type { ManaWgClient, WgRequest } from '../app/client.js';
 import { isReplayRoute } from '../app/contract.js';
 import { describeError, ManaWgError, reportFailure } from '../app/errors.js';
 import { SHARE_CODE_PATTERN } from '../config.js';
-import { routeMethod, type ToolDef, toRequest } from '../tools/define.js';
+import { type ToolDef, toolEffect, toRequest } from '../tools/define.js';
 import { capPayload, isRecord } from './results.js';
 
 const wgCodeInput = z
@@ -22,7 +22,7 @@ const wgCodeInput = z
   .regex(SHARE_CODE_PATTERN)
   .optional()
   .describe(
-    'Share code of the flat (code from wg_list). Leave it out when the account belongs to one flat.',
+    'Share code of the flat (code from flat_list). Leave it out when the account belongs to one flat.',
   );
 
 /** WG-scoped tools take an optional `wgCode`, so one connection can serve several flats. */
@@ -64,6 +64,7 @@ export function registerTool(
   def: ToolDef,
   { askFirst }: { askFirst: boolean },
 ): void {
+  const effect = toolEffect(def);
   server.registerTool(
     def.name,
     {
@@ -71,9 +72,10 @@ export function registerTool(
       description: def.description,
       inputSchema: inputSchema(def),
       annotations: {
-        readOnlyHint: def.readOnly ?? routeMethod(def.route) === 'GET',
-        destructiveHint: def.confirm !== undefined,
-        idempotentHint: def.idempotent ?? routeMethod(def.route) === 'GET',
+        readOnlyHint: effect === 'read',
+        destructiveHint: effect === 'update' || effect === 'delete' || def.confirm !== undefined,
+        idempotentHint: def.idempotent ?? (effect === 'read' || effect === 'delete'),
+        openWorldHint: def.openWorld === true,
       },
     },
     // The SDK has already validated `args` against `def.input` at this point.

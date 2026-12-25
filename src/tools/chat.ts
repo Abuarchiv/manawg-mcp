@@ -7,10 +7,10 @@ const emoji = z.string().trim().min(1).max(16);
 
 export const chatTools = [
   defineTool({
-    name: 'chat_messages',
+    name: 'chat_list',
     title: 'Read the chat',
     description:
-      "Reads one page of the flat chat, newest messages by default, in chronological order. Use it to catch up or to find a message id for chat_edit, chat_react, chat_delete or chat_mark_read; it does not change the read marker (use chat_mark_read) and does not count unread messages (use chat_unread). To page back, send beforeId of the oldest message you have; a malformed id gives before_id_invalid. The result holds messages, their reactions and mentions, and each member's read position; deleted messages show no text.",
+      "Reads one page of the flat chat, newest messages by default, in chronological order. Use it to catch up or to find a message id for chat_edit, chat_react, chat_delete or chat_mark_read; it does not change the read marker (use chat_mark_read) and does not count unread messages (use chat_unread_count). To page back, send beforeId of the oldest message you have; a malformed id gives before_id_invalid. The result holds messages, their reactions and mentions, and each member's read position; deleted messages show no text.",
     route: 'GET /chat/messages',
     // Oldest first: a cut keeps the newest messages, and beforeId pages back from the oldest kept.
     keep: 'tail',
@@ -18,7 +18,7 @@ export const chatTools = [
       beforeId: uuid
         .optional()
         .describe(
-          'Cursor: id of the oldest message you already have, from a previous chat_messages result; the page then holds the messages sent before it. Omit for the newest page.',
+          'Cursor: id of the oldest message you already have, from a previous chat_list result; the page then holds the messages sent before it. Omit for the newest page.',
         ),
       limit: z
         .number()
@@ -42,14 +42,14 @@ export const chatTools = [
       replyToMessageId: uuid
         .optional()
         .describe(
-          'Id of an existing, not deleted message in this flat to reply to, from chat_messages.',
+          'Id of an existing, not deleted message in this flat to reply to, from chat_list.',
         ),
       mentionMemberIds: z
         .array(uuid)
         .max(20)
         .optional()
         .describe(
-          'Member ids to mention, from members_list. A member is only mentioned if body also contains their "@Name"; you cannot mention yourself.',
+          'Member ids to mention, from member_list. A member is only mentioned if body also contains their "@Name"; you cannot mention yourself.',
         ),
     }),
   }),
@@ -60,7 +60,7 @@ export const chatTools = [
       "Replaces the text of a message you sent yourself, within 15 minutes of sending; the message is then marked as edited and its mentions are recalculated from the new text. Other members' messages, deleted messages and older messages give 403 edit_not_allowed, an unknown id gives message_not_found, and a message deleted in the meantime gives 409 message_deleted. To post a new message use chat_send, to remove one use chat_delete. Returns the updated message.",
     route: 'PATCH /chat/messages/{id}',
     input: z.strictObject({
-      id: uuid.describe('Id of your own message to edit, from chat_messages or chat_send.'),
+      id: uuid.describe('Id of your own message to edit, from chat_list or chat_send.'),
       body: messageBody.describe(
         'New message text that fully replaces the old one, trimmed, up to 4000 characters.',
       ),
@@ -73,9 +73,10 @@ export const chatTools = [
     description:
       'Adds your emoji reaction to any message in the flat chat; you can add several different emojis to one message. Each member holds a given emoji at most once per message, so an emoji you already set stays as it is. Does not change or post message text. Returns ok. Only a single emoji (one pictograph, flag or keycap, with skin-tone or joiner sequences counting as one) is accepted, otherwise emoji_invalid; an unknown message gives message_not_found and a deleted one 409 message_deleted. To take a reaction back use chat_unreact; to write a message use chat_send.',
     route: 'POST /chat/messages/{id}/reactions',
+    effect: 'update',
     idempotent: true,
     input: z.strictObject({
-      id: uuid.describe('Id of the message to react to, from chat_messages.'),
+      id: uuid.describe('Id of the message to react to, from chat_list.'),
       emoji: emoji.describe(
         'The reaction: one emoji, sent as the emoji character itself, not a name or shortcode like :thumbsup:. Pass the same string to chat_unreact to remove it.',
       ),
@@ -89,7 +90,7 @@ export const chatTools = [
     route: 'DELETE /chat/messages/{id}/reactions',
     idempotent: true,
     input: z.strictObject({
-      id: uuid.describe('Id of the message the reaction is on, from chat_messages.'),
+      id: uuid.describe('Id of the message the reaction is on, from chat_list.'),
       emoji: emoji.describe(
         'The emoji of your reaction to remove, exactly as it was added with chat_react.',
       ),
@@ -99,24 +100,25 @@ export const chatTools = [
     name: 'chat_mark_read',
     title: 'Mark the chat as read',
     description:
-      'Records that the signed-in member has read the chat up to a message, which lowers the chat_unread count and updates the read position other members see in chat_messages. The marker only moves forward: an older message id is ignored, and the response says whether the marker moved. An id that is not in this flat gives message_not_found. Use this after reading with chat_messages; it does not read or send anything.',
+      'Records that the signed-in member has read the chat up to a message, which lowers the chat_unread_count count and updates the read position other members see in chat_list. The marker only moves forward: an older message id is ignored, and the response says whether the marker moved. An id that is not in this flat gives message_not_found. Use this after reading with chat_list; it does not read or send anything.',
     route: 'POST /chat/read',
+    effect: 'update',
     idempotent: true,
     input: z.strictObject({
       lastReadMessageId: uuid
         .nullable()
         .optional()
         .describe(
-          'Id of the newest message the member has read, from chat_messages. Send null or omit it to reset the marker.',
+          'Id of the newest message the member has read, from chat_list. Send null or omit it to reset the marker.',
         ),
     }),
     body: (input) => ({ lastReadMessageId: input.lastReadMessageId ?? null }),
   }),
   defineTool({
-    name: 'chat_unread',
+    name: 'chat_unread_count',
     title: 'Count unread messages',
     description:
-      'Counts the chat messages the signed-in member has not read yet, without returning them or changing anything. Returns count (capped at 99), exactCount and overflow (true from 100 unread). Use it for a cheap check before chat_messages; clear the count with chat_mark_read.',
+      'Counts the chat messages the signed-in member has not read yet, without returning them or changing anything. Returns count (capped at 99), exactCount and overflow (true from 100 unread). Use it for a cheap check before chat_list; clear the count with chat_mark_read.',
     route: 'GET /chat/unread-count',
     input: z.strictObject({}),
   }),
@@ -129,7 +131,7 @@ export const chatTools = [
     confirm: () => 'Delete this chat message for everyone?',
     input: z.strictObject({
       id: uuid.describe(
-        'Id of the message to delete, from chat_messages. Must be your own unless you are an admin.',
+        'Id of the message to delete, from chat_list. Must be your own unless you are an admin.',
       ),
     }),
   }),

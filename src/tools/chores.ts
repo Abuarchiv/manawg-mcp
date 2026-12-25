@@ -31,7 +31,7 @@ const intervalFitsUnit = {
 
 export const choreTools = [
   defineTool({
-    name: 'chores_list',
+    name: 'chore_list',
     title: 'Read the cleaning rota',
     description:
       'List every recurring chore of the flat, soonest nextDueAt first. Each chore carries assignedMemberId, intervalDays, recurrenceType, scheduleMode (floating or fixed), notes (what counts as done, or null), effort (1 to 3), nextDueAt, lastCompletedAt and lastCompletedByName; the response also has monthCompletions (completions this month per member id). Use this to see who is due and as the required read before chore_complete and chore_skip, which need nextDueAt and assignedMemberId from here. For a single chore use chore_get.',
@@ -42,10 +42,10 @@ export const choreTools = [
     name: 'chore_get',
     title: 'Read one chore',
     description:
-      'Fetch a single chore by id with its schedule (title, intervalDays, recurrenceType, scheduleMode, nextDueAt, assignedMemberId) and its notes and effort. Use when you already know the id; use chores_list to find ids, see all chores, or read last completion data, which this tool does not include. Returns chore_not_found if the id is not a chore of this flat.',
+      'Fetch a single chore by id with its schedule (title, intervalDays, recurrenceType, scheduleMode, nextDueAt, assignedMemberId) and its notes and effort. Use when you already know the id; use chore_list to find ids, see all chores, or read last completion data, which this tool does not include. Returns chore_not_found if the id is not a chore of this flat.',
     route: 'GET /chores/{id}',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
+      id: uuid.describe('Id of the chore, from chore_list.'),
     }),
   }),
   defineTool({
@@ -66,7 +66,7 @@ export const choreTools = [
           .nullable()
           .optional()
           .describe(
-            'Id of the member who does the first round, from members_list. Omit or null for no assignee.',
+            'Id of the member who does the first round, from member_list. Omit or null for no assignee.',
           ),
         intervalDays: intervalDays
           .optional()
@@ -90,11 +90,11 @@ export const choreTools = [
     name: 'chore_update',
     title: 'Edit a chore',
     description:
-      'Change the title, assignee, next due date, rhythm, schedule mode, notes or effort of an existing chore; send only the fields to change. Use this to rename, reassign or reschedule. To record that the chore was done use chore_complete, which also rotates the assignee. Any member may edit. Handing a chore due within 24 hours to another member sends that member a push notification. Pass expectedUpdatedAt (the updatedAt from chore_get or chores_list) to reject the edit when someone else saved the chore since. Returns chore_not_found for an unknown id, member_not_in_wg for an assignee who is not an active member and chore_changed if the chore was changed by someone else in the meantime: read the chore again and retry. Returns the updated chore.',
+      'Change the title, assignee, next due date, rhythm, schedule mode, notes or effort of an existing chore; send only the fields to change. Use this to rename, reassign or reschedule. To record that the chore was done use chore_complete, which also rotates the assignee. Any member may edit. Handing a chore due within 24 hours to another member sends that member a push notification. Pass expectedUpdatedAt (the updatedAt from chore_get or chore_list) to reject the edit when someone else saved the chore since. Returns chore_not_found for an unknown id, member_not_in_wg for an assignee who is not an active member and chore_changed if the chore was changed by someone else in the meantime: read the chore again and retry. Returns the updated chore.',
     route: 'PATCH /chores/{id}',
     input: z
       .strictObject({
-        id: uuid.describe('Id of the chore, from chores_list.'),
+        id: uuid.describe('Id of the chore, from chore_list.'),
         title: choreTitle
           .optional()
           .describe('New name of the chore, e.g. "Bathroom". Omit to keep the current one.'),
@@ -102,7 +102,7 @@ export const choreTools = [
           .nullable()
           .optional()
           .describe(
-            'Id of the new assignee, from members_list. Null removes the assignment; omit to keep it.',
+            'Id of the new assignee, from member_list. Null removes the assignment; omit to keep it.',
           ),
         nextDueAt: isoDateTime
           .optional()
@@ -128,7 +128,7 @@ export const choreTools = [
         expectedUpdatedAt: isoDateTime
           .optional()
           .describe(
-            'The updatedAt of the chore as last read from chore_get or chores_list, ISO 8601 with offset. When set, the edit only applies if the chore is unchanged since; otherwise chore_changed. Omit to skip the check.',
+            'The updatedAt of the chore as last read from chore_get or chore_list, ISO 8601 with offset. When set, the edit only applies if the chore is unchanged since; otherwise chore_changed. Omit to skip the check.',
           ),
       })
       .refine(intervalFitsUnit.check, intervalFitsUnit.issue),
@@ -137,17 +137,18 @@ export const choreTools = [
     name: 'chore_complete',
     title: 'Complete a chore',
     description:
-      "Mark the current round of a chore as done by the calling member. The app schedules the next due date from the cadence (a fixed chore keeps its weekday or day of the month), moves the chore to the next available member in the rotation (skipping absent members), and closes an open swap request for it. Call chores_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double completion is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_already_completed if this round was just completed. Not for editing a chore: use chore_update. The response holds the updated chore and completion { id, previous { nextDueAt, assignedMemberId, anchorAt } }; keep them to take a mistaken completion back with chore_complete_undo.",
+      "Mark the current round of a chore as done by the calling member. The app schedules the next due date from the cadence (a fixed chore keeps its weekday or day of the month), moves the chore to the next available member in the rotation (skipping absent members), and closes an open swap request for it. Call chore_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double completion is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_already_completed if this round was just completed. Not for editing a chore: use chore_update. The response holds the updated chore and completion { id, previous { nextDueAt, assignedMemberId, anchorAt } }; keep them to take a mistaken completion back with chore_complete_undo.",
     route: 'POST /chores/{id}/complete',
+    effect: 'update',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
+      id: uuid.describe('Id of the chore, from chore_list.'),
       expectedNextDueAt: isoDateTime.describe(
-        "The chore's nextDueAt exactly as returned by chores_list. Identifies the round being completed.",
+        "The chore's nextDueAt exactly as returned by chore_list. Identifies the round being completed.",
       ),
       expectedAssignedMemberId: uuid
         .nullable()
         .describe(
-          "The chore's assignedMemberId exactly as returned by chores_list, or null if it has no assignee.",
+          "The chore's assignedMemberId exactly as returned by chore_list, or null if it has no assignee.",
         ),
     }),
   }),
@@ -155,17 +156,18 @@ export const choreTools = [
     name: 'chore_skip',
     title: 'Skip a chore round',
     description:
-      "Skip the current round of a chore, for example during holidays, guests or a renovation, without faking a completion: the app moves the chore to its next due date and to the next available member exactly as a completion would, closes an open swap request for it, notes the skip in the activity log and credits nobody with work that was not done. Use it when nobody will do the round; if it was done use chore_complete, to change the schedule itself use chore_update. Call chores_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double skip is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_not_found for an unknown id. There is no undo: chore_update can set the due date and assignee again, but not the internal schedule anchor. Any member may skip. Returns the updated chore.",
+      "Skip the current round of a chore, for example during holidays, guests or a renovation, without faking a completion: the app moves the chore to its next due date and to the next available member exactly as a completion would, closes an open swap request for it, notes the skip in the activity log and credits nobody with work that was not done. Use it when nobody will do the round; if it was done use chore_complete, to change the schedule itself use chore_update. Call chore_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double skip is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_not_found for an unknown id. There is no undo: chore_update can set the due date and assignee again, but not the internal schedule anchor. Any member may skip. Returns the updated chore.",
     route: 'POST /chores/{id}/skip',
+    effect: 'update',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
+      id: uuid.describe('Id of the chore, from chore_list.'),
       expectedNextDueAt: isoDateTime.describe(
-        "The chore's nextDueAt exactly as returned by chores_list. Identifies the round being skipped.",
+        "The chore's nextDueAt exactly as returned by chore_list. Identifies the round being skipped.",
       ),
       expectedAssignedMemberId: uuid
         .nullable()
         .describe(
-          "The chore's assignedMemberId exactly as returned by chores_list, or null if it has no assignee.",
+          "The chore's assignedMemberId exactly as returned by chore_list, or null if it has no assignee.",
         ),
     }),
   }),
@@ -175,8 +177,9 @@ export const choreTools = [
     description:
       "Take back the caller's own latest completion of a chore: the app restores the due date, assignee and anchor from before the completion, reopens the swap request the completion closed and removes the completion from the history. Use it right after chore_complete when it was a mistake; to change a chore for any other reason use chore_update. Only the member who completed can undo (not_owner for others), only the latest completion, and only within about two minutes after the chore last changed (undo_expired afterwards, not_latest_completion if a later completion exists, completion_not_found if it was already undone). Returns chore_changed if the chore moved on since the completion: read it again. Not idempotent: a second call fails. Pass back the completion and chore values exactly as the chore_complete response returned them. Returns the restored chore.",
     route: 'POST /chores/{id}/complete/undo',
+    effect: 'delete',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
+      id: uuid.describe('Id of the chore, from chore_list.'),
       completionId: uuid.describe(
         'Id of the completion to undo, from completion.id in the chore_complete response.',
       ),
@@ -215,7 +218,7 @@ export const choreTools = [
     route: 'DELETE /chores/{id}',
     confirm: () => 'Delete this chore for the whole flat? This cannot be undone.',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore to delete, from chores_list.'),
+      id: uuid.describe('Id of the chore to delete, from chore_list.'),
     }),
   }),
 ];

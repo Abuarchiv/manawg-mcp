@@ -20,6 +20,8 @@ function toEndpoint(method: string, scope: 'wg' | 'account' | undefined, path: s
 // tool or an entry here, and an entry for a route that is now exposed or gone fails the test.
 const INTENTIONALLY_UNEXPOSED: Record<string, string> = {
   'DELETE /api/wg/{}': 'deleting a flat is irreversible and stays in the app',
+  'PATCH /api/wg/{}/calendar-subscription':
+    'a new feed URL comes from calendar_feed_revoke and calendar_feed_create',
   'DELETE /api/wg/{}/recurring-expenses/{}':
     'duplicate of the collection route recurring_delete uses',
   'GET /api/wg/{}/changes':

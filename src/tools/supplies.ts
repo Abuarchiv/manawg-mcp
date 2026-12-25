@@ -11,20 +11,20 @@ const stock = z.number().multipleOf(0.01).min(0).max(MAX_STOCK);
 
 const editFields = ['name', 'quantityDelta', 'quantity', 'threshold', 'unit', 'category'] as const;
 
-export const inventoryTools = [
+export const supplyTools = [
   defineTool({
-    name: 'inventory_list',
+    name: 'supply_list',
     title: 'Read supplies',
     description:
-      'Lists all household supply items (toilet paper, detergent and similar) of the flat with quantity, unit, threshold, category and decrementCount30d (times the stock was reduced in the last 30 days). An item is low on stock when quantity <= threshold. Read-only. Call it first to get the item ids that inventory_update, inventory_consume and inventory_remove need, and to check for an existing item before inventory_add. Not for the shopping list; use shopping_list for that.',
+      'Lists all household supply items (toilet paper, detergent and similar) of the flat with quantity, unit, threshold, category and decrementCount30d (times the stock was reduced in the last 30 days). An item is low on stock when quantity <= threshold. Read-only. Call it first to get the item ids that supply_update, supply_consume and supply_delete need, and to check for an existing item before supply_add. Not for the shopping list; use shopping_list for that.',
     route: 'GET /inventory',
     input: z.strictObject({}),
   }),
   defineTool({
-    name: 'inventory_add',
+    name: 'supply_add',
     title: 'Add a supply item',
     description:
-      'Creates a new supply item in the flat. Use it only for a product that is not tracked yet; to change stock of an existing item use inventory_consume or inventory_update. Item names are unique per flat, ignoring case and surrounding spaces; a taken name fails with 409 inventory_item_duplicate. If the starting quantity is already <= threshold (which the defaults give), the item is put on the shopping list automatically. Returns the created item.',
+      'Creates a new supply item in the flat. Use it only for a product that is not tracked yet; to change stock of an existing item use supply_consume or supply_update. Item names are unique per flat, ignoring case and surrounding spaces; a taken name fails with 409 inventory_item_duplicate. If the starting quantity is already <= threshold (which the defaults give), the item is put on the shopping list automatically. Returns the created item.',
     route: 'POST /inventory',
     input: z.strictObject({
       name: itemName.describe(
@@ -45,14 +45,14 @@ export const inventoryTools = [
     }),
   }),
   defineTool({
-    name: 'inventory_update',
+    name: 'supply_update',
     title: 'Edit a supply item',
     description:
-      'Edits one supply item: rename it, change unit, category or threshold, or change its stock. For stock use quantityDelta to add or subtract (restock or relative change, no version check) or quantity to set an absolute value after a stocktake; the absolute form requires expectedQuantity and expectedUpdatedAt from a fresh inventory_list and fails with 409 version_conflict if the item changed since, so read again and retry. To record that something was used up, prefer inventory_consume. Send only the fields to change; an empty update fails with empty_update. A rename to a name already in the flat fails with 409 inventory_item_duplicate. A change that moves the stock from above to at or below threshold puts the item on the shopping list. Returns the updated item; unknown ids give 404 item_not_found.',
+      'Edits one supply item: rename it, change unit, category or threshold, or change its stock. For stock use quantityDelta to add or subtract (restock or relative change, no version check) or quantity to set an absolute value after a stocktake; the absolute form requires expectedQuantity and expectedUpdatedAt from a fresh supply_list and fails with 409 version_conflict if the item changed since, so read again and retry. To record that something was used up, prefer supply_consume. Send only the fields to change; an empty update fails with empty_update. A rename to a name already in the flat fails with 409 inventory_item_duplicate. A change that moves the stock from above to at or below threshold puts the item on the shopping list. Returns the updated item; unknown ids give 404 item_not_found.',
     route: 'PATCH /inventory/{id}',
     input: z
       .strictObject({
-        id: uuid.describe('Id of the supply item to edit, from inventory_list.'),
+        id: uuid.describe('Id of the supply item to edit, from supply_list.'),
         name: itemName
           .optional()
           .describe('New display name. Must not match another item in the flat.'),
@@ -73,12 +73,12 @@ export const inventoryTools = [
         expectedQuantity: stock
           .optional()
           .describe(
-            'Quantity of the item as last read from inventory_list. Required when quantity is set; a mismatch gives 409 version_conflict.',
+            'Quantity of the item as last read from supply_list. Required when quantity is set; a mismatch gives 409 version_conflict.',
           ),
         expectedUpdatedAt: isoDateTime
           .optional()
           .describe(
-            'updatedAt of the item as last read from inventory_list, ISO 8601 with offset. Required when quantity is set; a mismatch gives 409 version_conflict.',
+            'updatedAt of the item as last read from supply_list, ISO 8601 with offset. Required when quantity is set; a mismatch gives 409 version_conflict.',
           ),
         threshold: stock
           .optional()
@@ -103,13 +103,13 @@ export const inventoryTools = [
       ),
   }),
   defineTool({
-    name: 'inventory_consume',
+    name: 'supply_consume',
     title: 'Use up stock',
     description:
-      'Records that stock of one item was used up by lowering its quantity; use it for everyday use (someone took a roll) instead of inventory_update. Stock never goes below 0. When this use takes the item from above threshold to at or below it, the item is added to the shopping list and the other flat members get a low-stock notification (not the caller). Returns the item, clamped (true when the change was limited at 0), autoPushedShoppingItemId (shopping item created, or null) and a notification warning. Concurrent uses are applied one after another; a rare race gives 409 version_conflict, then retry. Unknown ids give 404 item_not_found. To restock or correct stock use inventory_update.',
+      'Records that stock of one item was used up by lowering its quantity; use it for everyday use (someone took a roll) instead of supply_update. Stock never goes below 0. When this use takes the item from above threshold to at or below it, the item is added to the shopping list and the other flat members get a low-stock notification (not the caller). Returns the item, clamped (true when the change was limited at 0), autoPushedShoppingItemId (shopping item created, or null) and a notification warning. Concurrent uses are applied one after another; a rare race gives 409 version_conflict, then retry. Unknown ids give 404 item_not_found. To restock or correct stock use supply_update.',
     route: 'POST /inventory/{id}/consume',
     input: z.strictObject({
-      id: uuid.describe('Id of the supply item that was used, from inventory_list.'),
+      id: uuid.describe('Id of the supply item that was used, from supply_list.'),
       delta: z
         .number()
         .int()
@@ -121,14 +121,14 @@ export const inventoryTools = [
     }),
   }),
   defineTool({
-    name: 'inventory_remove',
+    name: 'supply_delete',
     title: 'Delete a supply item',
     description:
-      'Permanently deletes one supply item together with its usage history; this cannot be undone. Use it only when the product is no longer kept in the flat. To lower stock use inventory_consume, and to rename or correct the item use inventory_update. Any flat member may delete. Does not touch shopping list entries already created from the item. Unknown ids give 404 item_not_found.',
+      'Permanently deletes one supply item together with its usage history; this cannot be undone. Use it only when the product is no longer kept in the flat. To lower stock use supply_consume, and to rename or correct the item use supply_update. Any flat member may delete. Does not touch shopping list entries already created from the item. Unknown ids give 404 item_not_found.',
     route: 'DELETE /inventory/{id}',
     confirm: () => 'Delete this supply item?',
     input: z.strictObject({
-      id: uuid.describe('Id of the supply item to delete, from inventory_list.'),
+      id: uuid.describe('Id of the supply item to delete, from supply_list.'),
     }),
   }),
 ];

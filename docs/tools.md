@@ -10,7 +10,7 @@ accepts. A test fails when the app has a route that no tool or resource covers.
 
 ## Tools
 
-Every tool that works inside a flat takes an optional `wgCode` (the share code from `wg_list`).
+Every tool that works inside a flat takes an optional `wgCode` (the share code from `flat_list`).
 Without it the call goes to `MANAWG_WG_CODE`, and without that to the account's only flat; an
 account in several flats gets `wg_code_required` and passes `wgCode` from then on.
 
@@ -21,170 +21,168 @@ Results are bounded so they do not flood the context. A payload above 100 KB los
 largest array (or its largest string, such as a CSV export), nested sections included, until it
 fits; the chat keeps its newest messages. Truncation is never silent: the result carries
 `"_mcp": { "truncated": true, "fields": [{ "field", "kept", "omitted" }], "hint" }`.
-`expenses_list` ends a page before the cap and returns `nextOffset` for the next one. Internal ids
+`expense_list` ends a page before the cap and returns `nextOffset` for the next one. Internal ids
 the app keeps for itself (`wgId`, `authUserId`, `importDuplicateKey`) are removed from every result.
 
-### Overview
+<!-- Generated from src/tools by test/docs-sync.test.ts: run `pnpm test -u` after changing a tool. -->
 
-| Tool | What it does | Kind |
+86 tools in 10 groups. Effect is what a call does to the
+flat's data. † Asks first: the server asks the user to confirm through the client (18 tools).
+
+### Overview (`overview`)
+
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `wg_list` | List your flats | read |
-| `wg_overview` | Flat overview | read |
-| `dashboard_get` | Read the dashboard | read |
-| `activity_get` | Read the activity feed | read |
-| `export_get` | Export flat data | read |
+| `flat_list` | List your flats | read |
+| `flat_get` | Flat overview | read |
+| `flat_summary` | Read the dashboard | read |
+| `activity_list` | Read the activity feed | read |
+| `flat_export` | Export flat data | read |
+| `flat_create` | Create a new flat | create |
+| `flat_update` | Change flat settings (admin) | update |
 
-### Money
+### Members and invites (`members`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `expenses_list` | Read expenses and payments | read |
-| `expense_create` | Create an expense | write |
-| `expense_update` | Edit an expense | write |
-| `expense_delete` | Delete an expense | destructive † |
-| `expense_split_settle` | Mark a split as settled | write |
+| `member_list` | List members | read |
+| `member_get` | Read a member and their open balances | read |
+| `member_update` | Move a member out or back in | update |
+| `invite_create` | Create an invite link | create |
+| `invite_list` | List active invite links | read |
+| `invite_revoke` | Revoke an invite link | delete † |
+| `invite_email` | Email an invite link | create † |
+| `notification_settings_get` | Read notification settings | read |
+| `notification_settings_update` | Change notification settings | update |
+
+### Money (`money`)
+
+| Tool | What it does | Effect |
+| --- | --- | --- |
+| `expense_list` | Read expenses and payments | read |
+| `expense_create` | Create an expense | create |
+| `expense_update` | Edit an expense | update |
+| `expense_delete` | Delete an expense | delete † |
+| `expense_split_update` | Mark a split as settled | update |
 | `settlement_preview` | Preview a settlement | read |
-| `settlement_commit` | Commit a settlement | write |
-| `cash_payment_record` | Record a cash payment | write |
-| `cash_payment_void` | Void a cash payment | destructive † |
-| `balances_get` | Read open balances | read |
-| `reminders_list` | Read the reminder history | read |
-| `reminder_send` | Send a payment reminder | destructive † |
+| `settlement_commit` | Commit a settlement | update |
+| `payment_record` | Record a cash payment | create |
+| `payment_void` | Void a cash payment | delete † |
+| `balance_list` | Read open balances | read |
+| `reminder_list` | Read the reminder history | read |
+| `reminder_send` | Send a payment reminder | create † |
+| `import_preview` | Preview an import | read |
+| `import_commit` | Commit an import | create |
+| `import_list` | List imports that can be undone | read |
+| `import_undo` | Undo an import | delete † |
 
-### Fixed costs
+### Recurring costs (`recurring`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
 | `recurring_list` | Read fixed costs | read |
 | `recurring_get` | Read one fixed cost | read |
-| `recurring_create` | Create a fixed cost | write |
-| `recurring_update` | Edit or pause a fixed cost | write |
-| `recurring_advance` | Advance a fixed cost now | write |
-| `recurring_delete` | Delete a fixed cost | destructive † |
+| `recurring_create` | Create a fixed cost | create |
+| `recurring_update` | Edit or pause a fixed cost | update |
+| `recurring_advance` | Advance a fixed cost now | update |
+| `recurring_delete` | Delete a fixed cost | delete † |
 
-### Shopping
+### Shopping list (`shopping`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
 | `shopping_list` | Read the shopping list | read |
-| `shopping_add` | Add a shopping item | write |
-| `shopping_set_bought` | Mark an item as bought | write |
-| `shopping_update` | Edit a shopping item | write |
-| `shopping_remove` | Remove a shopping item | destructive † |
-| `shopping_clear_bought` | Clear bought items (admin) | destructive † |
+| `shopping_add` | Add a shopping item | create |
+| `shopping_update` | Tick off or edit a shopping item | update |
+| `shopping_delete` | Remove a shopping item | delete † |
+| `shopping_clear_bought` | Clear bought items (admin) | delete † |
 
-### Supplies
+### Supplies (`supplies`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `inventory_list` | Read supplies | read |
-| `inventory_add` | Add a supply item | write |
-| `inventory_update` | Edit a supply item | write |
-| `inventory_consume` | Use up stock | write |
-| `inventory_remove` | Delete a supply item | destructive † |
+| `supply_list` | Read supplies | read |
+| `supply_add` | Add a supply item | create |
+| `supply_update` | Edit a supply item | update |
+| `supply_consume` | Use up stock | create |
+| `supply_delete` | Delete a supply item | delete † |
 
-### Cleaning rota
+### Chores (`chores`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `chores_list` | Read the cleaning rota | read |
+| `chore_list` | Read the cleaning rota | read |
 | `chore_get` | Read one chore | read |
-| `chore_create` | Create a chore | write |
-| `chore_update` | Edit a chore | write |
-| `chore_complete` | Complete a chore | write |
-| `chore_skip` | Skip a chore round | write |
-| `chore_complete_undo` | Undo a chore completion | write |
-| `chore_delete` | Delete a chore | destructive † |
+| `chore_create` | Create a chore | create |
+| `chore_update` | Edit a chore | update |
+| `chore_complete` | Complete a chore | update |
+| `chore_skip` | Skip a chore round | update |
+| `chore_complete_undo` | Undo a chore completion | delete |
+| `chore_delete` | Delete a chore | delete † |
 
-### Noticeboard
+### Noticeboard (`posts`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `notes_list` | Read the noticeboard | read |
-| `note_comments` | Read the comments on a post | read |
-| `note_create` | Write a post | write |
-| `chore_swap_request` | Ask the flat to take over a chore | write |
-| `note_update` | Edit a post | write |
-| `note_delete` | Delete a post | destructive † |
-| `note_comment` | Add a comment to a post | write |
-| `note_comment_update` | Edit your own comment | write |
-| `note_comment_delete` | Delete a comment | destructive † |
-| `note_react` | Set a reaction | write |
+| `post_list` | Read the noticeboard | read |
+| `post_comment_list` | Read the comments on a post | read |
+| `post_create` | Write a post | create |
+| `post_update` | Edit a post | update |
+| `post_delete` | Delete a post | delete † |
+| `post_comment_create` | Add a comment to a post | create |
+| `post_comment_update` | Edit your own comment | update |
+| `post_comment_delete` | Delete a comment | delete † |
+| `post_react` | Set a reaction | update |
 
-### Chat
+### Chat (`chat`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `chat_messages` | Read the chat | read |
-| `chat_send` | Send a chat message | write |
-| `chat_edit` | Edit a chat message | write |
-| `chat_react` | Add a chat reaction | write |
-| `chat_unreact` | Remove a chat reaction | write |
-| `chat_mark_read` | Mark the chat as read | write |
-| `chat_unread` | Count unread messages | read |
-| `chat_delete` | Delete a chat message | destructive † |
+| `chat_list` | Read the chat | read |
+| `chat_send` | Send a chat message | create |
+| `chat_edit` | Edit a chat message | update |
+| `chat_react` | Add a chat reaction | update |
+| `chat_unreact` | Remove a chat reaction | delete |
+| `chat_mark_read` | Mark the chat as read | update |
+| `chat_unread_count` | Count unread messages | read |
+| `chat_delete` | Delete a chat message | delete † |
 
-### Calendar and absences
+### Calendar (`calendar`)
 
-| Tool | What it does | Kind |
+| Tool | What it does | Effect |
 | --- | --- | --- |
-| `events_list` | Read calendar events | read |
+| `event_list` | Read calendar events | read |
 | `event_get` | Read a calendar event | read |
-| `event_create` | Create a calendar event | write |
-| `event_update` | Edit a calendar event | write |
-| `event_delete` | Delete a calendar event | destructive † |
-| `event_occurrence_change` | Cancel or move one occurrence | destructive † |
-| `absences_list` | Read absences | read |
-| `absence_create` | Record an absence | write |
-| `absence_delete` | Delete an absence | destructive † |
+| `event_create` | Create a calendar event | create |
+| `event_update` | Edit a calendar event | update |
+| `event_delete` | Delete a calendar event | delete † |
+| `event_occurrence_update` | Move or edit one occurrence | update |
+| `event_occurrence_cancel` | Cancel one occurrence | delete † |
+| `absence_list` | Read absences | read |
+| `absence_create` | Record an absence | create |
+| `absence_delete` | Delete an absence | delete † |
+| `calendar_feed_get` | Read the calendar subscription | read |
+| `calendar_feed_create` | Create the calendar subscription | create |
+| `calendar_feed_revoke` | Revoke the calendar subscription | delete † |
 
-### Members and settings
+<!-- End of generated tools. -->
 
-| Tool | What it does | Kind |
-| --- | --- | --- |
-| `members_list` | List members | read |
-| `member_get` | Read a member and their open balances | read |
-| `member_update` | Move a member out or back in | write |
-| `invite_create` | Create an invite link | write |
-| `invites_list` | List active invite links | read |
-| `invite_revoke` | Revoke an invite link | destructive † |
-| `invite_email` | Email an invite link | destructive † |
-| `notifications_get` | Read notification settings | read |
-| `notifications_update` | Change notification settings | write |
-| `wg_update` | Change flat settings (admin) | write |
-
-### Calendar feed, imports and new flats
-
-| Tool | What it does | Kind |
-| --- | --- | --- |
-| `calendar_subscription_get` | Read the calendar subscription | read |
-| `calendar_subscription_create` | Create the calendar subscription | write |
-| `calendar_subscription_rotate` | Rotate the calendar subscription URL | destructive † |
-| `calendar_subscription_revoke` | Revoke the calendar subscription | destructive † |
-| `import_preview` | Preview an import | read |
-| `import_commit` | Commit an import | write |
-| `imports_list` | List imports that can be undone | read |
-| `import_undo` | Undo an import | destructive † |
-| `wg_create` | Create a new flat | write |
-
-† Asks first: before it runs, the server asks the user to confirm through the client (19 tools).
-These delete or void data, revoke access, or contact people (`reminder_send`, `invite_email`).
 A client that cannot ask (no elicitation support) gets `confirmation_unavailable` and the action
 stays in the app; `MANAWG_ALLOW_DESTRUCTIVE=1` runs them without asking.
 
 Imports read Splitwise, Splid, Tricount (older exports only: Tricount dropped export in 2024) and
 Settle Up CSV files, or pasted receipt text. `import_commit` can be taken back in one step with
-`import_undo`; `imports_list` finds the import id. New flatmates join through an invite link:
+`import_undo`; `import_list` finds the import id. New flatmates join through an invite link:
 `invite_create` returns a link (valid 14 days, 10 joins, at most 20 active links per flat) and
 `invite_email` sends one by mail, because the share code alone does not allow joining. The
-calendar feed can be created, rotated and revoked; its URL is a secret and shown to the user only.
+calendar feed can be created and revoked, revoking and creating again gives a new URL; it is a secret and shown to the user only.
 
-`activity_get` returns the newest 80 entries by default and up to 320 with `limit`; older history
-comes from `export_get`, which returns `{ contentType, content }` with `format: csv`.
-`chat_messages` pages back with `beforeId` only. Fixed costs are always in EUR, `recurring_create`
+`activity_list` returns the newest 80 entries by default and up to 320 with `limit`; older history
+comes from `flat_export`, which returns `{ contentType, content }` with `format: csv`.
+`chat_list` pages back with `beforeId` only. Fixed costs are always in EUR, `recurring_create`
 and `recurring_update` accept no other `currency`.
 
-On `initialize` the server sends short instructions for agents: start with `wg_overview`, pass
+On `initialize` the server sends short instructions for agents: start with `flat_get`, pass
 `wgCode` for accounts with several flats, money in cents, read before guarded writes, never claim
 that money moved, confirm before notifying people.
 
@@ -196,7 +194,7 @@ an offset, split counts and lengths. Invalid arguments are rejected before any r
 Writes that could race with a flatmate take the value the agent last read and fail instead of
 overwriting:
 
-- `chore_complete`: read `chores_list` first and pass `nextDueAt` as `expectedNextDueAt` and
+- `chore_complete`: read `chore_list` first and pass `nextDueAt` as `expectedNextDueAt` and
   `assignedMemberId` (UUID or null) as `expectedAssignedMemberId`.
 - `shopping_set_bought`: read `shopping_list` first and pass `updatedAt` as `expectedUpdatedAt`
   and `boughtAt` (or null) as `expectedBoughtAt`.
@@ -204,10 +202,10 @@ overwriting:
   `expectedBoughtAt`.
 - `chore_skip` takes the same expected values as `chore_complete` and fails with
   `chore_occurrence_changed` when the chore moved on.
-- `chore_update` takes an optional `expectedUpdatedAt` from `chores_list` or `chore_get`.
+- `chore_update` takes an optional `expectedUpdatedAt` from `chore_list` or `chore_get`.
 - `chore_complete_undo`: pass back the `completion` of the `chore_complete` response and the chore
   state it returned; the app only undoes the caller's latest completion, shortly after it.
-- `note_update` and `event_update` take `expectedUpdatedAt`, and `event_occurrence_change` with
+- `post_update` and `event_update` take `expectedUpdatedAt`, and `event_occurrence_change` with
   action `detach` too.
 - On `chore_occurrence_changed`, `chore_changed`, `shopping_item_changed`, `announcement_changed`
   or `event_changed`, read again and decide before retrying.
@@ -224,9 +222,9 @@ Fixed costs: to book a due charge, call `expense_create` with `recurringExpenseI
 the template in one step. `recurring_advance` only moves `nextDueAt`.
 
 Debts are settled by hand. `settlement_commit` marks the previewed shares as paid, and
-`cash_payment_record` enters a cash payment over the whole net debt of a pair (pass `netCents`
+`payment_record` enters a cash payment over the whole net debt of a pair (pass `netCents`
 from `settlement_preview` as `expectedNetCents`). A wrong cash payment is taken back with
-`cash_payment_void` and entered again. ManaWG never moves money.
+`payment_void` and entered again. ManaWG never moves money.
 
 Every write carries a fresh `Idempotency-Key`, and retries reuse it, so a request retried over a
 bad connection is never booked twice.
@@ -240,7 +238,7 @@ households of the signed-in account, no WG code in the path).
 
 Resources use the same 100 KB cap and `_mcp` marker as tool results. `expenses` is stricter: it
 keeps only the newest 100 entries and at most 40 KB, and the full history is available through
-`expenses_list` with `limit`/`offset`.
+`expense_list` with `limit`/`offset`.
 
 ### Resource templates
 
@@ -259,32 +257,18 @@ listing fails (for example no unique flat is configured), the template just list
 | `daily_brief` | `focus` | Dashboard, activity, shopping, chores and calendar in up to 10 bullets |
 | `shopping_run` | – | Shopping list merged with the pantry, grouped into one tour list |
 | `payment_reminder` | `tone` | Draft only: friendly reminder for open balances, never sends |
-| `settlement_plan` | – | Fewest transfers from `dashboard_get` balances and `settlement_preview`; never commits |
+| `settlement_plan` | – | Fewest transfers from `flat_summary` balances and `settlement_preview`; never commits |
 
 Prompts return instructions plus tool names; the steps that delete or contact people still ask the
 user first.
 
 ## Tool groups
 
-To keep the tool list short, set `MANAWG_TOOLSETS` to the groups an agent needs, for example
-`MANAWG_TOOLSETS=money,shopping`. Unset or `all` registers every group, and `overview` is always
-registered because every task starts there. Prompts are offered only when all groups they call are
-registered. Resources stay readable either way, so the setting shortens the tool list rather than
-restricting access.
-
-| Group | Sections above |
-| --- | --- |
-| `overview` | Overview |
-| `money` | Money |
-| `recurring` | Fixed costs |
-| `shopping` | Shopping |
-| `supplies` | Supplies |
-| `chores` | Cleaning rota |
-| `notes` | Noticeboard |
-| `chat` | Chat |
-| `calendar` | Calendar and absences |
-| `members` | Members and settings |
-| `household` | Calendar feed, imports and new flats |
+Each section above is a group. To keep the tool list short, set `MANAWG_TOOLSETS` to the groups an
+agent needs, for example `MANAWG_TOOLSETS=money,shopping`. Unset or `all` registers every group, and
+`overview` is always registered because every task starts there. Prompts are offered only when all
+groups they call are registered. Resources stay readable either way, so the setting shortens the
+tool list rather than restricting access.
 
 ## Errors
 

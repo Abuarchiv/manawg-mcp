@@ -68,10 +68,10 @@ const notifyFlags = z.strictObject({
 
 export const memberTools = [
   defineTool({
-    name: 'members_list',
+    name: 'member_list',
     title: 'List members',
     description:
-      'List every member of the flat, including moved-out ones, with id, name, color, active and viewerIsAdmin, plus pagination total/limit/offset. Use it to look up member ids for other tools (payer, assignee, split debtor) or to find who is active; filter on active yourself. For one member and their open balances call member_get, for what others owe you call balances_get. Read-only.',
+      'List every member of the flat, including moved-out ones, with id, name, color, active and viewerIsAdmin, plus pagination total/limit/offset. Use it to look up member ids for other tools (payer, assignee, split debtor) or to find who is active; filter on active yourself. For one member and their open balances call member_get, for what others owe you call balance_list. Read-only.',
     route: 'GET /members',
     input: z.strictObject({
       limit: z
@@ -95,10 +95,10 @@ export const memberTools = [
     name: 'member_get',
     title: 'Read a member and their open balances',
     description:
-      'Read one member (id, name, active) plus finalMail (true when moving out would send the member one final email with their open balances; always false unless you are that member or an admin) and openBalances: every unsettled debt between them and each other member, with member_id, name, amount_cents, currency and direction owes (this member still owes the other) or owed (the other owes them). Use it before member_update to see what money would be left open on a move-out. For all members at once use members_list, for what others owe you use balances_get, for debts between all members dashboard_get. Read-only; unknown ids give member_not_found.',
+      'Read one member (id, name, active) plus finalMail (true when moving out would send the member one final email with their open balances; always false unless you are that member or an admin) and openBalances: every unsettled debt between them and each other member, with member_id, name, amount_cents, currency and direction owes (this member still owes the other) or owed (the other owes them). Use it before member_update to see what money would be left open on a move-out. For all members at once use member_list, for what others owe you use balance_list, for debts between all members flat_summary. Read-only; unknown ids give member_not_found.',
     route: 'GET /members/{id}',
     input: z.strictObject({
-      id: uuid.describe('Id of the member, from members_list.'),
+      id: uuid.describe('Id of the member, from member_list.'),
     }),
   }),
   defineTool({
@@ -109,7 +109,7 @@ export const memberTools = [
     route: 'PATCH /members/{id}',
     idempotent: true,
     input: z.strictObject({
-      id: uuid.describe('Id of the member to change, from members_list.'),
+      id: uuid.describe('Id of the member to change, from member_list.'),
       active: z
         .boolean()
         .describe('false moves the member out of the flat, true reactivates a moved-out member.'),
@@ -119,12 +119,12 @@ export const memberTools = [
     name: 'invite_create',
     title: 'Create an invite link',
     description:
-      'Create a link that lets one or more people join the flat; this is the only way to add flatmates, because the share code alone does not allow joining. The link works for 14 days and for up to 10 joins, and a flat holds at most 20 active links (invite_limit_reached; free one with invite_revoke). Use it when the user wants to hand the link over themselves; to send it by email use invite_email instead, to see existing links use invites_list. Any member may call it. Not idempotent: every call creates a new link. Returns id, url and expiresAt. url is a secret that lets anyone who has it join the flat, so show it only to the user and never post it in chat, notes or logs. It cannot be read again later, because invites_list never returns it.',
+      'Create a link that lets one or more people join the flat; this is the only way to add flatmates, because the share code alone does not allow joining. The link works for 14 days and for up to 10 joins, and a flat holds at most 20 active links (invite_limit_reached; free one with invite_revoke). Use it when the user wants to hand the link over themselves; to send it by email use invite_email instead, to see existing links use invite_list. Any member may call it. Not idempotent: every call creates a new link. Returns id, url and expiresAt. url is a secret that lets anyone who has it join the flat, so show it only to the user and never post it in chat, notes or logs. It cannot be read again later, because invite_list never returns it.',
     route: 'POST /invites',
     input: z.strictObject({}),
   }),
   defineTool({
-    name: 'invites_list',
+    name: 'invite_list',
     title: 'List active invite links',
     description:
       'List the active invite links of the flat, newest first, each with id, createdAt, expiresAt, maxUses, useCount and createdByName. Links that expired, were revoked or reached their use limit are not listed. Use it to find the id for invite_revoke or to see whether a link was used; it never returns the link URL itself (only invite_create does), so a lost link has to be revoked and recreated. Read-only; any member may call it.',
@@ -135,11 +135,11 @@ export const memberTools = [
     name: 'invite_revoke',
     title: 'Revoke an invite link',
     description:
-      'Switch off one active invite link at once, so nobody can join with it any more. Use it when a link was shared too widely or sent to the wrong person; people who already joined stay members, and to remove a member use member_update. The id comes from invites_list or from invite_create. Any member may revoke any link of the flat. A revoked link cannot be restored, but invite_create makes a new one. Fails with 404 invite_not_found when the link is unknown or already revoked. Notifies nobody and writes an audit entry. Returns revoked true.',
+      'Switch off one active invite link at once, so nobody can join with it any more. Use it when a link was shared too widely or sent to the wrong person; people who already joined stay members, and to remove a member use member_update. The id comes from invite_list or from invite_create. Any member may revoke any link of the flat. A revoked link cannot be restored, but invite_create makes a new one. Fails with 404 invite_not_found when the link is unknown or already revoked. Notifies nobody and writes an audit entry. Returns revoked true.',
     route: 'DELETE /invites/{id}',
     confirm: () => 'Revoke this invite link? Nobody can join with it any more.',
     input: z.strictObject({
-      id: uuid.describe('Id of the invite link, from invites_list or invite_create.'),
+      id: uuid.describe('Id of the invite link, from invite_list or invite_create.'),
     }),
   }),
   defineTool({
@@ -148,6 +148,7 @@ export const memberTools = [
     description:
       'Send an invitation email with a fresh invite link (valid 14 days) to one address. Use it when the user names a person to invite; if the user wants to pass on the link themselves use invite_create, which returns it. Any member may call it. The email goes to an external person, so confirm the address with the user first. The address is not stored. Only one mail per address and flat is sent per day: a repeat returns status duplicate and sends nothing. Returns status: sent, or unconfirmed (the mail provider timed out, so it may still arrive and the link stays valid). Fails with mail_unavailable (nothing sent, try later), invite_rate_limited when a limit is reached (10 mails per hour per member, 20 per day per account, 2 per day per address), and invite_limit_reached when the flat already has 20 active links (free one with invite_revoke).',
     route: 'POST /invitations',
+    openWorld: true,
     confirm: ({ email }) => `Send an invitation email to ${email}?`,
     input: z.strictObject({
       email: z
@@ -159,36 +160,20 @@ export const memberTools = [
     }),
   }),
   defineTool({
-    name: 'notifications_get',
+    name: 'notification_settings_get',
     title: 'Read notification settings',
     description:
-      'Read your own notification settings in this flat: the notify* flags per area (announcements, chores, expenses, shopping, inventory, reminders, chat, events, statement email), quietStartHour/quietEndHour (0-23 or null), notifyChatLevel (all, mentions or off), choreReminderLeadDays (0 on the due day, 1 also the day before), pushOptIn and pushConfigured (whether the server can send push at all). Call it before notifications_update to see current values. Settings belong to the calling member only; other members cannot be read or changed. Read-only.',
+      'Read your own notification settings in this flat: the notify* flags per area (announcements, chores, expenses, shopping, inventory, reminders, chat, events, statement email), quietStartHour/quietEndHour (0-23 or null), notifyChatLevel (all, mentions or off), choreReminderLeadDays (0 on the due day, 1 also the day before), pushOptIn and pushConfigured (whether the server can send push at all). Call it before notification_settings_update to see current values. Settings belong to the calling member only; other members cannot be read or changed. Read-only.',
     route: 'GET /notifications',
     input: z.strictObject({}),
   }),
   defineTool({
-    name: 'notifications_update',
+    name: 'notification_settings_update',
     title: 'Change notification settings',
     description:
-      'Change your own notification settings in this flat: any subset of the notify* flags, the chat level (notifyChatLevel: all, mentions, off), the chore reminder lead (choreReminderLeadDays: 0 or 1), pushOptIn and quiet hours; omitted fields stay as they are. Use it to mute areas, limit chat to mentions, get chore reminders a day early or set quiet hours; to read current values call notifications_get first. Quiet hours use Europe/Berlin time and are skipped for urgent events. pushOptIn false deletes all your push subscriptions, and true does not subscribe a device (that happens in the app). Invalid quiet hours give quiet_hours_invalid. Sending an empty object changes nothing and answers ok. Affects only the calling member and notifies nobody. Cannot change other members or flat settings (see wg_update).',
+      'Change your own notification settings in this flat: any subset of the notify* flags, the chat level (notifyChatLevel: all, mentions, off), the chore reminder lead (choreReminderLeadDays: 0 or 1), pushOptIn and quiet hours; omitted fields stay as they are. Use it to mute areas, limit chat to mentions, get chore reminders a day early or set quiet hours; to read current values call notification_settings_get first. Quiet hours use Europe/Berlin time and are skipped for urgent events. pushOptIn false deletes all your push subscriptions, and true does not subscribe a device (that happens in the app). Invalid quiet hours give quiet_hours_invalid. Sending an empty object changes nothing and answers ok. Affects only the calling member and notifies nobody. Cannot change other members or flat settings (see flat_update).',
     route: 'PATCH /notifications',
     idempotent: true,
     input: notifyFlags,
-  }),
-  defineTool({
-    name: 'wg_update',
-    title: 'Change flat settings (admin)',
-    description:
-      'Rename the flat. The name is the only flat setting this can change. Admins only (otherwise not_admin). The new name shows for all members immediately and can be reverted by renaming again. Does not change the share code, members or invitations. For a member moving out use member_update, for your own preferences notifications_update, to create a new flat use wg_create.',
-    route: 'PATCH /',
-    idempotent: true,
-    input: z.strictObject({
-      name: z
-        .string()
-        .trim()
-        .min(1)
-        .max(100)
-        .describe('New display name of the flat, replacing the current one.'),
-    }),
   }),
 ];

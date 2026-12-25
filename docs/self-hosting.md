@@ -76,7 +76,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 | `MANAWG_EMAIL` + `MANAWG_PASSWORD` | session, one of | Password sign-in instead of a refresh token |
 | `MANAWG_PUBLIC_URL` | oauth | Public `https` URL of the MCP endpoint, e.g. `https://mcp.manawg.example/mcp` |
 | `MANAWG_ALLOW_DESTRUCTIVE` | no | `1`/`true` runs the tools that delete or contact people without asking the user first (default off: they ask through the client) |
-| `MANAWG_TOOLSETS` | no | Comma-separated tool groups to register, e.g. `money,shopping,chores` (default `all`). `overview` is always on. Groups: `overview`, `money`, `recurring`, `shopping`, `supplies`, `chores`, `notes`, `chat`, `calendar`, `members`, `household` |
+| `MANAWG_TOOLSETS` | no | Comma-separated tool groups to register, e.g. `money,shopping,chores` (default `all`). `overview` is always on. Groups: `overview`, `members`, `money`, `recurring`, `shopping`, `supplies`, `chores`, `posts`, `chat`, `calendar` |
 | `MANAWG_SESSION_CACHE` | no | Session cache path (default `~/.config/manawg-mcp/session.json`). A cache written for another account or project is ignored |
 | `MANAWG_TRANSPORT` | no | `stdio` (default) or `http` |
 | `MANAWG_HTTP_HOST` | no | Bind address for `http` (default `127.0.0.1`, `0.0.0.0` in the container) |
