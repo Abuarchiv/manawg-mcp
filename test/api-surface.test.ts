@@ -46,7 +46,7 @@ it('maps every tool to a route the app serves', () => {
   expect(toolEndpoints.filter(({ endpoint }) => !routes.has(endpoint))).toEqual([]);
 });
 
-it('maps every resource and resource template to a GET route the app serves', () => {
+it('maps every resource to a GET route the app serves', () => {
   expect(resourceEndpoints.filter((endpoint) => !routes.has(endpoint))).toEqual([]);
 });
 

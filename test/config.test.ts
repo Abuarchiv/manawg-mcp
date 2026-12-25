@@ -1,10 +1,10 @@
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { expect, it } from 'vitest';
 import type { ManaWgClient } from '../src/app/client.js';
 import { loadConfig } from '../src/config.js';
 import { buildServer } from '../src/server/build.js';
 import { PROMPT_DEFS } from '../src/server/prompts.js';
 import { selectTools, TOOL_DEFS } from '../src/tools/index.js';
+import { connectClient } from './helpers/app.js';
 
 function validEnv(): NodeJS.ProcessEnv {
   return {
@@ -251,9 +251,7 @@ it('offers only the prompts whose tools are registered', async () => {
     call: () => Promise.reject(new Error('prompts never call the app')),
   };
   const server = buildServer(unusedClient, { toolsets: ['money'] });
-  const client = new Client({ name: 'prompts', version: '0.0.0' });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+  const client = await connectClient(server, 'prompts');
 
   const { prompts } = await client.listPrompts();
   expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
@@ -280,29 +278,25 @@ it.each(PROMPT_DEFS)('names only tools of its own toolsets in $name', (prompt) =
   }
 });
 
-it.each([
-  { allowDestructive: false },
-  { allowDestructive: true },
-  { allowDestructive: true, toolsets: ['shopping'] as const },
-  { allowDestructive: false, toolsets: ['money'] as const },
-])('names only registered tools in the server instructions (%j)', async (options) => {
-  const unusedClient: ManaWgClient = {
-    call: () => Promise.reject(new Error('initialize never calls the app')),
-  };
-  const server = buildServer(unusedClient, options);
-  const client = new Client({ name: 'instructions', version: '0.0.0' });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+it.each([{}, { toolsets: ['shopping'] as const }, { toolsets: ['money'] as const }])(
+  'names only registered tools in the server instructions (%j)',
+  async (options) => {
+    const unusedClient: ManaWgClient = {
+      call: () => Promise.reject(new Error('discovery never calls the app')),
+    };
+    const server = buildServer(unusedClient, options);
+    const client = await connectClient(server, 'instructions');
 
-  const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
-  const instructions = client.getInstructions() ?? '';
-  const named = TOOL_DEFS.map((tool) => tool.name).filter((name) =>
-    new RegExp(`\\b${name}\\b`).test(instructions),
-  );
+    const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
+    const instructions = client.getInstructions() ?? '';
+    const named = TOOL_DEFS.map((tool) => tool.name).filter((name) =>
+      new RegExp(`\\b${name}\\b`).test(instructions),
+    );
 
-  expect(instructions).toContain('flat_get');
-  expect(named.filter((name) => !listed.has(name))).toEqual([]);
+    expect(instructions).toContain('flat_get');
+    expect(named.filter((name) => !listed.has(name))).toEqual([]);
 
-  await client.close();
-  await server.close();
-});
+    await client.close();
+    await server.close();
+  },
+);
