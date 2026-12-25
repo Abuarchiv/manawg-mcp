@@ -10,7 +10,7 @@ it('keeps one session across tools and resources, and recovers when it is revoke
   const h = await harness();
 
   await h.call('flat_summary');
-  await h.client.readResource({ uri: 'manawg://current/dashboard' });
+  await h.client.readResource({ uri: 'manawg://current/summary' });
   expect(h.app.tokenCalls()).toBe(1);
 
   h.app.revokeSession();
@@ -148,7 +148,7 @@ it('reports long rate limits with retry_after_s instead of sleeping, and never l
   expect(message).not.toContain('do-not-leak');
 });
 
-it('bounds large payloads and pages the expense list without skipping a row', async () => {
+it('pages the expense list without skipping a row', async () => {
   const h = await harness();
   h.app.state.expenses = Array.from({ length: 250 }, (_, i) => ({
     id: `e${i}`,
@@ -156,10 +156,6 @@ it('bounds large payloads and pages the expense list without skipping a row', as
     description: 'x'.repeat(1000),
     splits: [],
   }));
-
-  const { contents } = await h.client.readResource({ uri: 'manawg://current/expenses' });
-  const resource = JSON.parse((contents[0] as { text: string }).text);
-  expect(resource._mcp).toMatchObject({ truncated: true });
 
   // A page of 200 such expenses is over the result cap: it ends early and nextOffset resumes there.
   const seen: string[] = [];
@@ -195,19 +191,6 @@ it('reaches account routes without the WG code', async () => {
   await h.call('flat_create', { name: 'Zweite WG', creatorName: 'Ada' });
 
   expect(h.app.seen.map((entry) => entry.path)).toEqual(['/api/wg/mine', '/api/wg']);
-});
-
-it('serves entity resources by id and refuses malformed ids before any request', async () => {
-  const h = await harness();
-  const before = h.app.seen.length;
-
-  await expect(h.client.readResource({ uri: 'manawg://current/event/not-a-uuid' })).rejects.toThrow(
-    'ManaWG request failed',
-  );
-  expect(h.app.seen.length).toBe(before);
-
-  await h.client.readResource({ uri: `manawg://current/event/${MEMBER_A}` });
-  expect(h.app.seen.at(-1)?.path).toBe(`/api/wg/${WG_CODE}/events/${MEMBER_A}`);
 });
 
 it('works in the only flat of the account without any configured code', async () => {

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { appRoute, APP_ROUTES as routes } from '../src/app/contract.js';
 import { SAFE_CODES } from '../src/app/errors.js';
-import { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } from '../src/server/resources.js';
+import { RESOURCE_DEFS } from '../src/server/resources.js';
 import { TOOL_DEFS } from '../src/tools/index.js';
 
 // Every tool and resource must call a route the app serves. src/app/contract.json lists the
@@ -40,10 +40,7 @@ const toolEndpoints = TOOL_DEFS.map((tool) => ({
   name: tool.name,
   endpoint: appRoute(tool.route, tool.scope),
 }));
-const resourceEndpoints = [
-  ...RESOURCE_DEFS.map((def) => toEndpoint('GET', def.scope, def.path)),
-  ...RESOURCE_TEMPLATE_DEFS.map((def) => toEndpoint('GET', undefined, def.path(PLACEHOLDER))),
-];
+const resourceEndpoints = [...RESOURCE_DEFS.map((def) => toEndpoint('GET', def.scope, def.path))];
 
 it('maps every tool to a route the app serves', () => {
   expect(toolEndpoints.filter(({ endpoint }) => !routes.has(endpoint))).toEqual([]);

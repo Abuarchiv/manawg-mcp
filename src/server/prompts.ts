@@ -20,84 +20,58 @@ export const PROMPT_DEFS: PromptDef[] = [
   {
     name: 'daily_brief',
     title: 'Daily flat brief',
-    description:
-      'Reads the dashboard, activity, shopping, chores and calendar and gives a compact status.',
+    description: 'Sums up money, shopping, chores, the coming week and items left open.',
     args: z.strictObject({ focus: z.string().max(200).optional() }),
-    toolsets: ['shopping', 'chores', 'calendar'],
-    render: (args) => `Write a compact daily brief for the flat.
+    toolsets: ['calendar'],
+    render: (args) => `Write a short daily brief for the flat.
 
-Steps:
-1. flat_summary for balances, spending, open shopping, due chores and flat health.
-2. activity_list for changes since the last brief.
-3. shopping_list and chore_list for open items.
-4. event_list and absence_list for the next events and absences.
+1. Call flat_summary for balances, spending, open shopping and chores; check each chore's overdue flag.
+2. Call activity_list for recent changes and for items left open too long.
+3. Call event_list from today to seven days ahead, and absence_list.
 
-Answer in the language of the conversation, at most 10 bullets, no tables:
-- balances and notable expenses
-- open shopping and who bought what
-- due and overdue chores
-- upcoming events and absences
-- posts with status open
-${args.focus ? `\nThe user also wants to focus on: ${args.focus}` : ''}
-Invent nothing: every bullet must come from a tool answer; mark missing data briefly as "no data".`,
+Answer in the language of the conversation, in at most 10 bullets: money, shopping, chores due or overdue, events and absences of the coming week, items left open. Balances are net per member: do not turn them into "A owes B". Take every bullet from a tool result and say when something is missing.${args.focus ? `\n\nThe user wants to focus on: ${args.focus}` : ''}`,
   },
   {
     name: 'shopping_run',
     title: 'Plan a shopping run',
-    description:
-      'Combines the shopping list with the supplies and gives a grouped list for the run.',
+    description: 'Turns the shopping list and low supplies into one checklist for the shop.',
     args: noArgs,
     toolsets: ['shopping', 'supplies'],
     render: () => `Plan a shopping run for the flat.
 
-Steps:
-1. shopping_list for all open and bought items.
-2. supply_list to check what is already in stock.
+1. Call shopping_list for the open items.
+2. Call supply_list for the supplies that are low (quantity at or below threshold).
 
-Answer in the language of the conversation:
-- a checklist by category or shop, open items first
-- per item: quantity, who added it, and "already in stock" where that applies
-- at the end: bought items that should be marked done with shopping_update
-
-Change nothing: only plan, do not call any shopping tools.`,
+Answer in the language of the conversation with one checklist grouped by shop or category: every open item with its quantity, then low supplies that are not on the list yet, marked as such. Change nothing while planning. After the run, when the user says what was bought, tick those items off with shopping_update.`,
   },
   {
     name: 'payment_reminder',
     title: 'Draft a payment reminder',
-    description: 'Writes a friendly reminder about open balances. Draft only, nothing is sent.',
+    description: 'Drafts a friendly reminder for money owed to you. Nothing is sent.',
     args: z.strictObject({ tone: z.string().max(200).optional() }),
     toolsets: ['money'],
-    render: (args) => `Write a friendly payment reminder for the flat.
+    render: (args) => `Draft a payment reminder for a flatmate who owes the user money.
 
-Steps:
-1. balance_list for open balances.
-2. reminder_list to avoid repeating reminders already sent.
+1. Call balance_list for what each flatmate owes the user.
+2. Call reminder_list for reminders already sent; a pair can be reminded once every 48 hours.
 
-Answer in the language of the conversation:
-- greeting and subject
-- amount, what it was for (expense or reference) and how long it has been open
-- factual, friendly wording without blame
-${args.tone ? `\nRequested tone: ${args.tone}` : ''}
-IMPORTANT: return only the draft. Do not call reminder_send before the user explicitly agrees.`,
+Draft one short, friendly message for the debtor the user names, or ask which one: the amount per currency and a neutral reason, without blame.${args.tone ? ` Tone: ${args.tone}.` : ''}
+
+Return only the draft. Send it with reminder_send only after the user explicitly agrees.`,
   },
   {
     name: 'settlement_plan',
-    title: 'Suggest a settlement',
-    description: 'Works out the fewest transfers between the members, without carrying them out.',
+    title: 'Plan how to settle up',
+    description:
+      'Works out what you owe and are owed, as the app would settle it. Changes nothing.',
     args: noArgs,
     toolsets: ['money'],
-    render: () => `Suggest the smallest set of payments that settles the flat.
+    render: () => `Work out how the user can settle up with the flat.
 
-Steps:
-1. flat_summary (balances) for the balances of the whole flat; balance_list only shows what others owe the caller.
-2. settlement_preview per direction (fromMemberId → toMemberId) for the settlement the server computes.
+1. Call flat_get for the members and the user's own member id.
+2. For every other member, call settlement_preview twice: with the user as fromMemberId, and with the user as toMemberId. netCents is what is owed in that direction.
 
-Answer in the language of the conversation:
-- a table: from → amount → to
-- the number of transfers and whether any falls below the minimum amount
-- explain any difference between flat_summary and settlement_preview
-
-IMPORTANT: do not call settlement_commit. The plan is only a suggestion; carrying it out needs explicit approval.`,
+Answer in the language of the conversation with a table of from, to, amount and currency, leaving out pairs with nothing owed. Debts between two other members are not visible to the user: do not derive them from flat_summary balances. Change nothing. Recording a cash payment (payment_record) or settling splits (settlement_commit) needs the user's explicit go-ahead and a fresh settlement_preview.`,
   },
 ];
 

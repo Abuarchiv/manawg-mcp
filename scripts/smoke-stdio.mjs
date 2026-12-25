@@ -16,7 +16,7 @@ const serverPath = join(dist, 'index.js');
 
 const load = (file) => import(pathToFileURL(join(dist, file)).href);
 const { TOOL_DEFS } = await load('tools/index.js');
-const { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } = await load('server/resources.js');
+const { RESOURCE_DEFS } = await load('server/resources.js');
 const { PROMPT_DEFS } = await load('server/prompts.js');
 
 function childEnv() {
@@ -73,7 +73,6 @@ async function smoke() {
 
     const { tools } = await client.listTools();
     const { resources } = await client.listResources();
-    const { resourceTemplates: templates } = await client.listResourceTemplates();
     const { prompts } = await client.listPrompts();
 
     const toolNames = tools.map((tool) => tool.name);
@@ -109,18 +108,12 @@ async function smoke() {
     if (resources.length !== RESOURCE_DEFS.length) {
       await fail(`expected ${RESOURCE_DEFS.length} resources, got ${resources.length}`);
     }
-    if (templates.length !== RESOURCE_TEMPLATE_DEFS.length) {
-      await fail(
-        `expected ${RESOURCE_TEMPLATE_DEFS.length} resource templates, got ${templates.length}`,
-      );
-    }
     if (prompts.length !== PROMPT_DEFS.length) {
       await fail(`expected ${PROMPT_DEFS.length} prompts, got ${prompts.length}`);
     }
 
     console.log(`[${label}] tools: ok count=${toolNames.length} destructive=${destructive.length}`);
     console.log(`[${label}] resources: ok count=${resources.length}`);
-    console.log(`[${label}] templates: ok count=${templates.length}`);
     console.log(`[${label}] prompts: ok count=${prompts.length}`);
   } catch (error) {
     await fail(error instanceof Error ? error.message : String(error));

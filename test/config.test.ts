@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { ManaWgClient } from '../src/app/client.js';
 import { loadConfig } from '../src/config.js';
 import { buildServer } from '../src/server/build.js';
+import { PROMPT_DEFS } from '../src/server/prompts.js';
 import { selectTools, TOOL_DEFS } from '../src/tools/index.js';
 
 function validEnv(): NodeJS.ProcessEnv {
@@ -261,10 +262,22 @@ it('offers only the prompts whose tools are registered', async () => {
   ]);
 
   const reminder = await client.getPrompt({ name: 'payment_reminder', arguments: { tone: 'dry' } });
-  expect(JSON.stringify(reminder.messages)).toContain('Requested tone: dry');
+  expect(JSON.stringify(reminder.messages)).toContain('Tone: dry.');
 
   await client.close();
   await server.close();
+});
+
+// A prompt is offered when its declared toolsets are registered; a tool it names outside them
+// would send the agent to a tool that may not exist.
+it.each(PROMPT_DEFS)('names only tools of its own toolsets in $name', (prompt) => {
+  const named = new Set(prompt.render({}).match(/\b[a-z]+(?:_[a-z]+)+\b/g));
+  const toolsets = new Map(TOOL_DEFS.map((tool) => [tool.name, tool.toolset]));
+
+  for (const name of named) {
+    expect(toolsets.has(name), name).toBe(true);
+    expect(['overview', ...prompt.toolsets], name).toContain(toolsets.get(name));
+  }
 });
 
 it.each([

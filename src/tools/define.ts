@@ -18,6 +18,11 @@ type ToolSpec<TInput extends z.ZodObject> = {
   query?(input: z.output<TInput>): QueryParams;
   /** Reshapes the route payload before it is returned to the model. */
   transform?(input: z.output<TInput>, payload: unknown): unknown;
+  /**
+   * The part of the result later calls rely on, as a loose object: the client may validate it and
+   * the model learns the shape. Only for results the app returns in a fixed form.
+   */
+  output?: z.ZodObject;
   /** The end of a list that survives a cut: `tail` for a list in chronological order. */
   keep?: 'tail';
   /**

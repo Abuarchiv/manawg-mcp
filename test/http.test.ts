@@ -162,9 +162,7 @@ it('lets 2026-07-28 clients cache the static lists for an hour, but not flat dat
   const hour = { ttlMs: 3_600_000, cacheScope: 'public' };
   expect(hint(await client.listTools())).toEqual(hour);
   expect(hint(await client.listPrompts())).toEqual(hour);
-  expect(hint(await client.listResourceTemplates())).toEqual(hour);
-  // Resource lists carry the member's own entities.
-  expect(hint(await client.listResources())).toEqual({ ttlMs: 0, cacheScope: 'private' });
+  expect(hint(await client.listResources())).toEqual(hour);
 });
 
 it('guards the mcp endpoint with a bearer api key and leaves health open', async () => {

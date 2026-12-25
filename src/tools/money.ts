@@ -68,6 +68,12 @@ export const moneyTools = [
     description:
       "List the flat's expenses with their splits, newest first and paged, plus all cash payments. Use it to find expense, split or payment ids and updatedAt. For debts owed to the caller use balance_list, for the debt between the caller and one member settlement_preview.",
     route: 'GET /expenses',
+    output: z.looseObject({
+      expenses: z.array(z.looseObject({ id: z.string() })),
+      total: z.number(),
+      hasMore: z.boolean(),
+      nextOffset: z.number().optional(),
+    }),
     // The app returns the whole history; paging happens in transform.
     query: () => ({}),
     input: z.strictObject({
@@ -262,6 +268,20 @@ export const moneyTools = [
     description:
       'Compute the net debt one member owes another and which splits a settlement would cover, changing nothing. Run it before settlement_commit or payment_record; netCents 0 means nothing is owed in that direction. For all debts owed to the caller use balance_list. The caller must be one of the two members.',
     route: 'GET /expenses/settle-batch',
+    output: z.looseObject({
+      currency: z.string(),
+      netCents: z.number(),
+      settleableCents: z.number(),
+      remainingCents: z.number(),
+      splits: z.array(
+        z.looseObject({
+          id: z.string(),
+          expenseId: z.string(),
+          amountCents: z.number(),
+          offset: z.boolean().optional(),
+        }),
+      ),
+    }),
     input: z.strictObject({
       fromMemberId: uuid.describe('Member who owes and pays, from flat_get.'),
       toMemberId: uuid.describe('Member who is owed, from flat_get.'),
@@ -333,6 +353,16 @@ export const moneyTools = [
     description:
       'List what other members owe the caller, per debtor and currency. It omits what the caller owes (settlement_preview with the caller as fromMemberId; flat_summary has only net totals per member). Reminders and settlements net debts across the whole flat, so their amounts or pairs can differ from these.',
     route: 'GET /reminders/balances',
+    output: z.looseObject({
+      balances: z.array(
+        z.looseObject({
+          debtor_id: z.string(),
+          debtor_name: z.string().nullable(),
+          amount_cents: z.number(),
+          currency: z.string(),
+        }),
+      ),
+    }),
     input: z.strictObject({}),
   }),
   defineTool({

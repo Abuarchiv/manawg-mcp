@@ -69,6 +69,7 @@ export function registerTool(
       title: def.title,
       description: def.description,
       inputSchema: inputSchema(def),
+      outputSchema: def.output,
       annotations: {
         readOnlyHint: effect === 'read',
         destructiveHint: effect === 'update' || effect === 'delete' || def.confirm !== undefined,

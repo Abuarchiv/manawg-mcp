@@ -130,6 +130,19 @@ export const choreTools = [
     description:
       'Mark the current round done by the caller: the next due date is set and the chore rotates, skipping absent members. Pass nextDueAt and assignedMemberId from chore_list; on chore_occurrence_changed, read again and check it is still due. Closes an open swap request. Returns completion and chore for chore_complete_undo.',
     route: 'POST /chores/{id}/complete',
+    output: z.looseObject({
+      chore: z.looseObject({ id: z.string() }),
+      completion: z
+        .looseObject({
+          id: z.string(),
+          previous: z.looseObject({
+            nextDueAt: z.string(),
+            assignedMemberId: z.string().nullable(),
+            anchorAt: z.string(),
+          }),
+        })
+        .optional(),
+    }),
     effect: 'update',
     input: z.strictObject({
       id: uuid.describe('Id of the chore, from chore_list.'),

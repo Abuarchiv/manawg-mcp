@@ -25,6 +25,11 @@ export const overviewTools = [
     description:
       "List the flats the account is an active member of, with the caller's memberId in each. Use it when the account may have several flats and pass the code of the wanted one as wgCode to other tools. For the members of one flat use flat_get.",
     route: 'GET /mine',
+    output: z.looseObject({
+      wgs: z.array(
+        z.looseObject({ id: z.string(), name: z.string(), code: z.string(), memberId: z.string() }),
+      ),
+    }),
     input: z.strictObject({}),
     scope: 'account',
   }),
@@ -34,6 +39,11 @@ export const overviewTools = [
     description:
       "Get the flat, its members with their ids, and the caller's own member id (currentMember.memberId). Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked; member_list shows who is active. For balances and open items use flat_summary.",
     route: 'GET /',
+    output: z.looseObject({
+      wg: z.looseObject({ id: z.string(), name: z.string(), shareCode: z.string() }),
+      members: z.array(z.looseObject({ id: z.string(), name: z.string() })),
+      currentMember: z.looseObject({ memberId: z.string(), name: z.string() }),
+    }),
     input: z.strictObject({}),
   }),
   defineTool({
