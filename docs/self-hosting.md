@@ -104,9 +104,15 @@ The server signs in one account and therefore:
 1. signs in with the refresh token or the email/password pair,
 2. stores the session in `session.json` (mode `0600`) and refreshes it before it expires,
 3. serializes it into `sb-<project>-auth-token` cookies exactly the way `@supabase/ssr`
-   expects (3180-byte chunks for long sessions),
+   expects (3180-byte chunks for long sessions), named after `MANAWG_SUPABASE_URL` and, when its
+   host differs, after `MANAWG_BASE_URL` as well,
 4. sends `Origin: <MANAWG_BASE_URL>` and, on every write, a fresh `Idempotency-Key` that its retries reuse,
 5. ingests `Set-Cookie` rotations the app returns and retries once on `401 auth_required`.
+
+For an instance from the ManaWG app's Docker Compose stack, the public address serves no token
+endpoint. Point `MANAWG_SUPABASE_URL` at the stack's internal gateway port `8000`, published on a
+private address only (for example `127.0.0.1:8000:8000` on the `gateway` service), and use the
+stack's `ANON_KEY` as `MANAWG_SUPABASE_PUBLISHABLE_KEY`.
 
 ### OAuth mode
 

@@ -99,6 +99,10 @@ major version from now on. Clients on 2025-11-25 keep working.
   without member ids, or promised notifications the app sends only as push.
 - A retried write the app cannot recognise could be booked twice after a lost answer.
 - A session cache written for another account was reused after `MANAWG_EMAIL` changed.
+- Session mode could not reach an instance from the app's Docker stack: that app names its session
+  cookie after its own URL, not after the internal auth address the server signs in at.
+- `payment_void` and `shopping_trip_announce` describe where the payment id comes from and when the
+  two-hour wait applies.
 
 ### Security
 

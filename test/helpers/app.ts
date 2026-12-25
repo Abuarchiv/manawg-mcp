@@ -449,6 +449,7 @@ async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
   const auth: SupabaseAuthConfig = {
     mode: 'session',
     url: app.origin,
+    appUrl: app.origin,
     publishableKey: 'sb_publishable_test',
     email: 'ada@example.test',
     password: 'pw',

@@ -186,7 +186,10 @@ export function createSessionController(
   fetchImpl: typeof fetch = fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): SessionController {
-  const key = storageKeyFor(authConfig.url);
+  // The app names its cookie after the Supabase URL it is configured with: the Supabase project for
+  // the hosted app, the app's own URL for one from the app's Docker stack, whose public address
+  // serves no token endpoint. The session goes out under both names; the app reads its own.
+  const keys = [...new Set([storageKeyFor(authConfig.url), storageKeyFor(authConfig.appUrl)])];
   const account = sessionCacheAccount(authConfig);
   let session = readCache();
   let pending: Promise<SupabaseSession> | undefined;
@@ -387,8 +390,11 @@ export function createSessionController(
   }
 
   function cookieHeaderFor(candidate: SupabaseSession): string {
-    const pairs = sessionCookiePairs(key, JSON.stringify(candidate));
-    return pairs.map((pair) => `${pair.name}=${pair.value}`).join('; ');
+    const json = JSON.stringify(candidate);
+    return keys
+      .flatMap((key) => sessionCookiePairs(key, json))
+      .map((pair) => `${pair.name}=${pair.value}`)
+      .join('; ');
   }
 
   return {
@@ -401,7 +407,10 @@ export function createSessionController(
       if (cookies.size === 0) {
         return;
       }
-      const next = sessionAfterSetCookies(key, cookies, session);
+      const next = keys.reduce(
+        (current, key) => sessionAfterSetCookies(key, cookies, current),
+        session,
+      );
       if (next === undefined) {
         // The app signed this session out. The shared cache may hold a sibling's newer one:
         // leave it for the next call instead of deleting it.

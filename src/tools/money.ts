@@ -344,7 +344,7 @@ export const moneyTools = [
     route: 'DELETE /payments/manual/{id}',
     confirm: () => 'Void this cash payment? The debt it settled is owed again.',
     input: z.strictObject({
-      id: uuid.describe('Payment id from the payments list of expense_list.'),
+      id: uuid.describe('paymentId from payment_record, or a payment id from expense_list.'),
     }),
   }),
   defineTool({

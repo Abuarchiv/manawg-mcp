@@ -585,6 +585,7 @@ it('fails a call at the 45 s deadline while its token requests are still running
   const authConfig = {
     mode: 'session' as const,
     url: 'https://project.supabase.co',
+    appUrl: 'https://project.supabase.co',
     publishableKey: 'sb_publishable_key_abc',
     bootstrapRefreshToken: 'bootstrap-refresh',
     email: 'member@example.test',

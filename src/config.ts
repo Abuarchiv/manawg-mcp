@@ -16,6 +16,8 @@ export const SHARE_CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 export type SupabaseAuthConfig = {
   mode: 'session';
   url: string;
+  /** MANAWG_BASE_URL: an app from the app's Docker stack names its session cookie after it. */
+  appUrl: string;
   publishableKey: string;
   email?: string;
   password?: string;
@@ -121,7 +123,7 @@ function absoluteHttpUrl(env: NodeJS.ProcessEnv, name: string): string {
   return parsed.href.replace(/\/+$/, '');
 }
 
-function loadSessionAuth(env: NodeJS.ProcessEnv, url: string): SupabaseAuthConfig {
+function loadSessionAuth(env: NodeJS.ProcessEnv, url: string, appUrl: string): SupabaseAuthConfig {
   const publishableKey = required(env, 'MANAWG_SUPABASE_PUBLISHABLE_KEY');
 
   const bootstrapRefreshToken = env.MANAWG_SUPABASE_REFRESH_TOKEN?.trim();
@@ -129,6 +131,7 @@ function loadSessionAuth(env: NodeJS.ProcessEnv, url: string): SupabaseAuthConfi
     return {
       mode: 'session',
       url,
+      appUrl,
       publishableKey,
       bootstrapRefreshToken,
       sessionCachePath: sessionCachePath(env),
@@ -145,6 +148,7 @@ function loadSessionAuth(env: NodeJS.ProcessEnv, url: string): SupabaseAuthConfi
   return {
     mode: 'session',
     url,
+    appUrl,
     publishableKey,
     email,
     password,
@@ -337,7 +341,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (transportName === 'http' && !http.apiKey && !isLoopbackHost(http.host)) {
       throw new Error('MANAWG_HTTP_API_KEY is required when MANAWG_HTTP_HOST is not loopback');
     }
-    auth = loadSessionAuth(env, supabaseUrl);
+    auth = loadSessionAuth(env, supabaseUrl, baseUrl);
   }
 
   return {

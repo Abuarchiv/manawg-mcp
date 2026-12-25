@@ -44,6 +44,7 @@ function authConfig(overrides: Partial<SupabaseAuthConfig> = {}): SupabaseAuthCo
   return {
     mode: 'session',
     url: SUPABASE_URL,
+    appUrl: SUPABASE_URL,
     publishableKey: PUBLISHABLE_KEY,
     email: 'member@example.test',
     password: 'correct horse battery',
@@ -276,6 +277,30 @@ it('ingests rotated Set-Cookie headers from the app on the next request', async 
   const header = await controller.cookieHeader();
   expect(header).toBe(cookieFor(rotated));
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('sends the session under the app name too when the app is named after its own URL', async () => {
+  // An app from the app's Docker stack: token endpoint on the internal gateway, cookie named after APP_URL.
+  const initial = freshSession();
+  fetchMock.mockResolvedValue(grantResponse(initial));
+  const controller = createSessionController(
+    authConfig({ url: 'http://gateway:8000', appUrl: 'https://flat.example.org' }),
+    fetchMock,
+  );
+  const encoded = (session: Record<string, unknown>) =>
+    `base64-${Buffer.from(JSON.stringify(session), 'utf8').toString('base64url')}`;
+
+  expect(await controller.cookieHeader()).toBe(
+    `sb-gateway-auth-token=${encoded(initial)}; sb-flat-auth-token=${encoded(initial)}`,
+  );
+
+  const rotated = { ...freshSession(7200), access_token: 'at-rotated' };
+  await controller.ingest(
+    new Response('{}', {
+      headers: { 'set-cookie': `sb-flat-auth-token=${encoded(rotated)}; Path=/; HttpOnly` },
+    }),
+  );
+  expect(await controller.cookieHeader()).toContain(`sb-gateway-auth-token=${encoded(rotated)}`);
 });
 
 it('ingests chunked Set-Cookie headers from the app', async () => {
