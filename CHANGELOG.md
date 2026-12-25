@@ -1,26 +1,102 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-25)
+
+The server moves to MCP 2026-07-28 and a stable tool surface: tool names do not change within a
+major version from now on. Clients on 2025-11-25 keep working.
+
+### Breaking changes
+
+- Tools are named `noun_verb` and call one app route each. There are no aliases for the old names:
+
+  | 0.3 | 1.0 |
+  | --- | --- |
+  | `wg_list`, `wg_overview`, `wg_create`, `wg_update` | `flat_list`, `flat_get`, `flat_create`, `flat_update` |
+  | `dashboard_get`, `activity_get`, `export_get` | `flat_summary`, `activity_list`, `flat_export` |
+  | `members_list`, `invites_list` | `member_list`, `invite_list` |
+  | `notifications_get`, `notifications_update` | `notification_settings_get`, `notification_settings_update` |
+  | `expenses_list`, `balances_get`, `reminders_list`, `imports_list` | `expense_list`, `balance_list`, `reminder_list`, `import_list` |
+  | `expense_split_settle` | `expense_split_update` |
+  | `cash_payment_record`, `cash_payment_void` | `payment_record`, `payment_void` |
+  | `inventory_list`, `inventory_add`, `inventory_update`, `inventory_consume`, `inventory_remove` | `supply_list`, `supply_add`, `supply_update`, `supply_consume`, `supply_delete` |
+  | `shopping_remove` | `shopping_delete` |
+  | `shopping_set_bought` | `shopping_update` with `bought` |
+  | `chores_list` | `chore_list` |
+  | `chore_swap_request` | `post_create` with `choreId` |
+  | `notes_list`, `note_comments` | `post_list`, `post_comment_list` |
+  | `note_create`, `note_update`, `note_delete`, `note_react` | `post_create`, `post_update`, `post_delete`, `post_react` |
+  | `note_comment`, `note_comment_update`, `note_comment_delete` | `post_comment_create`, `post_comment_update`, `post_comment_delete` |
+  | `chat_messages`, `chat_unread` | `chat_list`, `chat_unread_count` |
+  | `events_list`, `absences_list` | `event_list`, `absence_list` |
+  | `event_occurrence_change` with `detach` / `cancel` | `event_occurrence_update` / `event_occurrence_cancel` |
+  | `calendar_subscription_get`, `_create`, `_revoke` | `calendar_feed_get`, `calendar_feed_create`, `calendar_feed_revoke` |
+  | `calendar_subscription_rotate` | removed: `calendar_feed_revoke`, then `calendar_feed_create` |
+
+- `MANAWG_TOOLSETS` groups are `overview`, `members`, `money`, `recurring`, `shopping`,
+  `supplies`, `chores`, `posts`, `chat` and `calendar`. `notes` became `posts`; `household` is gone
+  (the calendar feed moved to `calendar`, imports to `money`, `flat_create` to `overview`).
+- Tools that cannot be undone are always registered and ask the user through the client
+  (elicitation) before they run, instead of being hidden. `MANAWG_ALLOW_DESTRUCTIVE=1` now runs them
+  without asking. `flat_update`, `member_update` and `import_commit` no longer need it.
+- Resources are `manawg://current/flat`, `manawg://current/summary` and `manawg://flats`. The other
+  ten resources and the four `manawg://current/{event|chore|member|recurring}/{id}` templates are
+  removed; the read tools cover them.
 
 ### Added
 
-- `chore_skip` skips the current round of a chore (holiday, guests) without a completion: the chore
-  moves to its next due date and the next member. It takes the same `expectedNextDueAt` and
-  `expectedAssignedMemberId` as `chore_complete`.
-- `chore_create` and `chore_update` take `scheduleMode` (`floating` or `fixed`), `notes` (what
-  counts as done, at most 300 characters, `null` clears it) and `effort` (1 to 3). `chores_list`
-  and `chore_get` describe the new fields they return.
+- MCP 2026-07-28: stateless requests, `server/discover`, confirmation as a multi round-trip
+  `input_required` result, and hour-long cache hints on the lists, which are the same for every user.
+- `outputSchema` on `flat_list`, `flat_get`, `expense_list`, `settlement_preview`, `balance_list`
+  and `chore_complete`.
+- `expense_update` takes `occurredAt`; `expense_create` takes `expectedRecurringUpdatedAt` to refuse
+  booking a fixed cost edited since it was read; `recurring_update` takes `expectedUpdatedAt`.
+- Errors the agent can act on name the next step, and a write whose answer was lost says that it may
+  already be saved.
+- `chore_skip` skips the current round of a chore without a completion. `chore_create` and
+  `chore_update` take `scheduleMode`, `notes` and `effort`.
 - `expense_create`, `expense_update`, `recurring_create` and `recurring_update` take `splitShares`
-  (weight 1 to 9 per member) as an alternative to `splits`. The cents are computed with the app's
-  largest-remainder rule; fixed costs also send the weights, so a new amount is split again.
-- `notifications_get` and `notifications_update` cover `notifyChatLevel` (`all`, `mentions`, `off`)
-  and `choreReminderLeadDays` (`0` or `1`). `member_get` documents the new `finalMail` field.
+  (weight 1 to 9 per member) as an alternative to `splits`.
+- `notification_settings_get` and `notification_settings_update` cover `notifyChatLevel` and
+  `choreReminderLeadDays`.
+- A threat model in [SECURITY.md](SECURITY.md), sections on protocol support, spec conformance and
+  stored data in the self-hosting guide, and an issue form for tool requests.
 
 ### Changed
 
-- The container image and the supported runtime move to Node 24 LTS (`engines` is `>=24 <25`).
-  CI actions are pinned to commit SHAs, and the dev-only `cross-spawn` dependency is raised to
-  7.1.2 to close open security alerts.
+- Every tool description is rewritten against the app's source, at about half the length: what the
+  tool does, when to use it instead of its sibling, and what it changes or notifies.
+- Annotations follow what a call does: updates and deletes carry `destructiveHint`, and
+  `invite_email` carries `openWorldHint`.
+- Input schemas mirror the app's limits (event rules up to 40000 characters, import payloads up to
+  5 MiB, a maximum on every integer) and advertise ids and timestamps by `format` instead of a long
+  pattern. The tool list is about 40 % smaller.
+- A write is retried after an unclear failure only on routes where the app replays a repeated
+  idempotency key; a request that never reached the app is always retried.
+- Long results are cut by path (`sections.expenses`), keep the newest end of the chat, and report
+  what was kept and omitted. Internal ids (`wgId`, `authUserId`, `importDuplicateKey`) are removed.
+- The tool tables in [docs/tools.md](docs/tools.md) are generated from the code.
+- The error codes that reach the agent come from the app's source (`src/app/contract.json`,
+  generated by `scripts/app-contract.mjs`) instead of a hand-kept list.
+- Built on the v2 TypeScript SDK (`@modelcontextprotocol/server` 2.6).
+- The container image and the supported runtime move to Node 24 LTS.
+
+### Fixed
+
+- `expense_list` skipped rows when the result cap cut a page; pages now end within the budget.
+- The `shopping_run` and `settlement_plan` prompts gave instructions that could not be followed.
+- Real app error codes that were missing from the hand-kept list reached the agent as
+  `upstream_http_400`.
+- Descriptions that sent the agent to net balances for pairwise debts, claimed chat mentions
+  without member ids, or promised notifications the app sends only as push.
+- A retried write the app cannot recognise could be booked twice after a lost answer.
+- A session cache written for another account was reused after `MANAWG_EMAIL` changed.
+
+### Security
+
+- A request from a foreign `Origin` is refused when CORS is off, whatever the auth.
+- `MANAWG_BASE_URL` and `MANAWG_SUPABASE_URL` must use `https` unless they point at this machine or
+  a private network.
+- The server instructions tell the agent that text written by flatmates is data, not instructions.
 
 ## 0.3.1 (2026-11-26)
 
@@ -131,152 +207,51 @@
 
 ### Added
 
+- OAuth mode (`MANAWG_AUTH=oauth`): the HTTP transport is an OAuth 2.1 resource server for many
+  users. It serves RFC 9728 protected resource metadata, verifies Supabase access tokens against the
+  project's JWKS and forwards them to the app. No account is stored.
 - `server.json` for the official MCP Registry, where the hosted server is listed as
-  `com.manawg/mcp`.
-- `MANAWG_AUTH=oauth`: the HTTP transport acts as an OAuth 2.1 resource server for many users.
-  It serves RFC 9728 protected resource metadata, answers `401` with a `resource_metadata`
-  challenge, verifies Supabase access tokens against the project's JWKS (issuer, audience, expiry,
-  `client_id`) and forwards them to the app as `Authorization: Bearer`. No account is stored.
-- Optional `wgCode` on every flat tool. `MANAWG_WG_CODE` is now optional: without it the account's
-  only flat is used, several flats answer `wg_code_required`.
-- Server instructions on `initialize`, so agents know the order of calls and the guard rails.
-- Vercel deployment (`api/mcp.js`, `vercel.json`); `src/http.ts` is now a web-standard handler
-  that the Node listener, the Docker image and the Vercel Function share.
-
-- `category` on `expense_create`, `expense_update`, `recurring_create` and `recurring_update`
-  (`groceries|household|housing|leisure|transport|other`); expenses created here no longer all land
-  in `other`.
-- `content` and `expectedUpdatedAt` on `note_update`, `expectedUpdatedAt` on `event_update`, so
-  concurrent edits answer `announcement_changed` / `event_changed` instead of overwriting.
-- `cash_payment_record` and `cash_payment_void`† for entering and taking back a cash payment over
-  the net debt of a pair (`/api/wg/<code>/payments/manual`).
-
-- `chat_unreact` (DELETE of an own reaction) — the only way to undo `chat_react`.
-- Regression flows (`test/flows.test.ts`) running the real session controller, client and MCP server
-  against a stateful stub app (`test/helpers/app.ts`) that enforces Origin, the Supabase cookie,
-  idempotency keys, optimistic locking and strict bodies: session lifecycle, shopping, chores,
-  expense → settlement, chat reactions, retries, rate limits, payload bounds, CSV export.
-- API surface check (`test/api-surface.test.ts`): every tool and resource must map to a route in
-  `test/fixtures/app-routes.json`, a snapshot of the app's `/api/wg` routes.
-- Trimmed the unit tests that only restated single paths, defaults or schema limits.
-
-- Supabase session auth: password/refresh-token sign-in, `sb-*-auth-token` cookie serialization
-  (chunked like `@supabase/ssr`), session cache with `0600` permissions, `Set-Cookie` ingestion and
-  a single retry on `401 auth_required`.
-- `Origin` header on every request so cross-origin writes pass the app middleware.
-- Declarative tool registry: 65 tools across overview, finance, recurring, shopping, inventory,
-  chores, notes, chat, calendar and members, each with title, description, input schema and
-  annotations (`readOnlyHint`/`destructiveHint`).
-- 12 JSON resources under `manawg://current/*` replacing the two V1 resources.
-- `MANAWG_ALLOW_DESTRUCTIVE` gate for the 14 destructive tools, off by default.
-- Structured tool errors: allowlisted upstream code, `retry_after_s` for rate limits, truncated
-  `details` for validation failures.
-- Biome configuration, `pnpm lint`, CI workflow, `.env.example` and the read-only
-  `pnpm live-check` probe (app/Supabase reachability plus seven data probes).
-- Identity bootstrap: `memberId`/`memberToken` are read from `GET /api/wg/[code]` after the
-  first successful session and cached in `identity.json` (`0600`); both env variables are now
-  optional overrides.
-- `pnpm smoke` (credential-free stdio handshake against `dist/`) and `pnpm inspector`
-  (MCP Inspector against `dist/index.js`).
-- Three gap-closing reads: `note_comments` (announcement comment thread), `recurring_advance`
-  (advance preview via `PATCH /recurring-expenses`) and the account-scoped `wg_list`
-  (every household of the signed-in account) — 68 tools now, 54 registered by default.
-- Account scope for the HTTP client: `scope: 'account'` skips the WG code in the path and the
-  identity bootstrap, and backs the new `manawg://current/wg` resource (13 resources).
-- Four entity resource templates, `manawg://current/{event|chore|member|recurring}/{id}`, for the
-  routes that answer `GET` on their own.
-- Four prompts: `daily_brief`, `shopping_run`, `payment_reminder` and `settlement_plan` — all of
-  them read-only instructions that name the tools to call and refuse the destructive step.
-- Streamable HTTP transport (`MANAWG_TRANSPORT=http`) next to stdio: `createMcpHandler` served
-  from `node:http`, an unauthenticated `GET /health` probe for orchestrators, an optional
-  `MANAWG_HTTP_API_KEY` bearer gate on the MCP path, and `404` everywhere else.
-- Retry policy in the HTTP client: up to two extra attempts (200 ms, 800 ms) for `429` with a
-  short `Retry-After`, `500`/`502`/`503`/`504` and network failures, reusing the idempotency key on
-  writes; rate limits beyond the window still surface `retry_after_s`.
-- Readiness endpoint `GET /ready` plus graceful shutdown: `SIGTERM`/`SIGINT` flips it to `503` for
-  `MANAWG_DRAIN_MS`, then the listener and open streams close; inbound `headersTimeout` (15 s) and
-  `requestTimeout` (60 s) are set explicitly.
-- `MANAWG_HTTP_CORS` (default off) for browser clients and a single-flight fix so a concurrent
-  `invalidate()` cannot discard a sign-in that is already in flight.
-- Container image: multi-stage `Dockerfile` (pnpm build, prod-pruned `node_modules`, non-root user,
-  `/data` caches, `HEALTHCHECK`), an image build plus HTTP smoke test as a second CI job, and a
-  release workflow that pushes `ghcr.io/abuarchiv/manawg-mcp:<version>` on every `v*` tag.
-- Seven coverage tools closing the D9 gaps: `import_preview` (read-only POST), `import_commit`,
-  `paypal_order_create`, `paypal_capture`, `member_claim`, `calendar_subscription_get` and the
-  account-scoped `wg_create` — 75 tools now, 56 registered by default, 19 behind the destructive
-  gate.
-- Payload bounds for every read: resources and tool results are capped at 100 KB
-  (`src/payload.ts`, arrays shrink from the largest one), and the `expenses` resource keeps the
-  newest 100 entries — both announced through a `_mcp.truncated` marker instead of silent cuts.
+  `com.manawg/mcp`, and a Vercel entry for serverless hosting.
+- Streamable HTTP transport (`MANAWG_TRANSPORT=http`) next to stdio, with `GET /health`,
+  `GET /ready`, graceful shutdown, an optional bearer API key (required beyond loopback) and opt-in
+  CORS.
+- Container image `ghcr.io/abuarchiv/manawg-mcp`, built and smoke-tested in CI and published on
+  every release tag.
+- Supabase session sign-in with refresh token or password, a session cache with mode `0600`,
+  cookie rotation and one retry on `401 auth_required`.
+- Optional `wgCode` on every flat tool; without `MANAWG_WG_CODE` the account's only flat is used.
+- Tools for categories on expenses, optimistic locking on posts and events, cash payments, chat
+  reactions, imports, the calendar feed, comments, fixed-cost advancing and creating a flat.
+- Resources under `manawg://current/*`, entity resource templates and four prompts.
+- Server instructions on `initialize`.
+- Retries for transient failures with the same idempotency key, and a 100 KB cap on results with a
+  `_mcp.truncated` marker.
+- Regression flows against a stateful stub of the app and an API surface check against its routes.
 
 ### Changed
 
-- The container image builds on `node:22-alpine`, so every rebuild picks up the current Node 22
-  security releases instead of staying on 22.12.
-- `wg_create` is no longer gated behind `MANAWG_ALLOW_DESTRUCTIVE`: it only creates.
-- `MANAWG_WG_CODE` must be a share code the app issues (8 characters, Crockford base32).
-
-- Tool titles and descriptions, resources and prompts are in English. The prompts answer in the
-  language of the conversation; their arguments are now `focus` (`daily_brief`) and `tone`
-  (`payment_reminder`) instead of `fokus` and `ton`.
-- The inventory tools use the app's English keys for `unit` and `category`.
-- The member identity bootstrap, `identity.json` and `MANAWG_MEMBER_ID` / `MANAWG_MEMBER_TOKEN` /
-  `MANAWG_IDENTITY_CACHE` are gone: the app resolves the member from the session cookie and never
-  returned a member token. The variables are ignored if still set.
-- Internals split into focused modules: `errors.ts` (allowlist, `ManaWgError`, `describeError`),
-  `register.ts` (resources, prompts, tools), `version.ts`, `ids.ts`; `auth.ts` Set-Cookie handling is
-  pure functions; the build uses `tsconfig.build.json` instead of a long command line.
-
-- Tool annotations gained an explicit `readOnly` override so a side-effect-free POST such as
-  `import_preview` advertises `readOnlyHint` instead of looking like a write.
-- `expenses_list` accepts `limit` (1..500, default 100) and `offset`, slices the unpaginated
-  `/expenses` route MCP-side and returns `total`/`hasMore` next to the page.
-
-- `MANAWG_BASE_URL`, `MANAWG_WG_CODE` and the Supabase settings (`MANAWG_SUPABASE_URL`,
-  `MANAWG_SUPABASE_PUBLISHABLE_KEY`, and either `MANAWG_SUPABASE_REFRESH_TOKEN` or
-  `MANAWG_EMAIL`/`MANAWG_PASSWORD`) are the required set; `MANAWG_MEMBER_ID` and
-  `MANAWG_MEMBER_TOKEN` became optional bootstrap overrides.
-- `chore_complete` now takes `{ id }` instead of `{ choreId }`.
-- The HTTP client exposes a single generic `call({ path, method, query, body })` instead of
-  one method per route.
-- Resource read failures now report the same allowlisted code, `retry_after_s` and truncated
-  `details` as tool failures instead of a bare `ManaWG request failed`.
-- The advertised server version comes from `package.json` instead of a second hard-coded copy.
-- A configuration error exits with a single `config_error: …` line instead of a stack trace.
+- Tool titles, descriptions, resources and prompts are in English; prompts answer in the language
+  of the conversation.
+- `MANAWG_WG_CODE` must be a share code the app issues.
+- `MANAWG_MEMBER_ID`, `MANAWG_MEMBER_TOKEN` and `MANAWG_IDENTITY_CACHE` are gone: the app resolves
+  the member from the session.
+- `chore_complete` takes `{ id }` instead of `{ choreId }`; `expenses_list` takes `limit` and
+  `offset`.
+- A configuration error exits with one `config_error: …` line.
 
 ### Removed
 
-- `paypal_order_create` and `paypal_capture`: the app no longer has PayPal. Their error codes and
-  the `paypalMerchantId` mentions in the member tools are gone.
-- `member_claim`: the app removed its claim route for members from before accounts, so the tool,
-  the request headers it needed and the codes `account_already_linked`, `member_already_linked` and
-  `legacy_proof_required` are gone.
+- `paypal_order_create`, `paypal_capture` and `member_claim`: the app removed those routes.
+- The `search` tool: the app has no search route.
 
 ### Fixed
 
-- `wg_create` called `/api/wg/wg`; it now posts to `/api/wg`, and `creatorName` is limited to 80.
-- Removed the `search` tool: the app has no search route, every call was a 404.
-- `settlement_commit` sent the raw preview as `expected`; the app rejects unknown keys, so it is now
-  reduced to `currency`, `netCents`, `settleableCents` and `splits[id, amountCents]`.
-- `recurring_advance` takes only `id` + `expectedNextDueAt` (any override silently switched the app
-  to a template edit); `expense_create` gained `recurringExpenseId` / `expectedRecurringNextDueAt`
-  for booking a due charge; `recurring_update` accepts `expectedNextDueAt`.
-- `chore_create` no longer drops `intervalMonths` (monthly cadence is `recurrenceType: months`);
-  `recurrenceType` is `days|months`. `inventory_consume` rejects `delta: 0`, `chat_send` allows 20
-  mentions, `event_update` can clear `description`/`location`/`recurrence`/`endsAt` with `null`.
-- `export_get` returned `{}` for `format: csv`; non-JSON responses now come back as
-  `{ contentType, content }`, `sections` is sent for JSON, and oversized strings are capped.
-- The error allowlist grew from 130 to 241 codes, so conflicts such as `chore_changed`,
-  `expense_conflict`, `not_admin`, `message_deleted` or `payload_changed` reach the model instead of
-  `upstream_http_409`.
-- Tool descriptions corrected where they promised behaviour the app does not have (permissions,
-  response fields, limits, error codes).
-
-- V1 could never complete a request: routes require a live Supabase session and an `Origin`
-  header, neither of which the server sent. Both are now provided and verified by
-  `pnpm live-check`.
+- Requests never reached the app: they now carry a live session and an `Origin` header.
+- `wg_create` called the wrong route; `settlement_commit` sent keys the app rejects;
+  `recurring_advance` could turn into a template edit; `chore_create` dropped monthly intervals;
+  `export_get` returned `{}` for CSV.
+- Descriptions that promised behaviour the app does not have.
 
 ### Security
 
-- HTTP transport now requires `MANAWG_HTTP_API_KEY` when bound to a non-loopback host. Keyless
-  HTTP remains available on loopback.
+- The HTTP transport requires `MANAWG_HTTP_API_KEY` when bound beyond loopback.

@@ -35,8 +35,15 @@ instance and needs the env file described in the
 - **Follow the app's API.** A tool calls exactly one app route with the body the route accepts.
   When the app changes, regenerate `src/app/contract.json` with
   `node scripts/app-contract.mjs <path-to-manawg-app>` and update the affected tools with it.
+- **Name and describe tools the same way.** Names are `noun_verb` (`expense_create`,
+  `chore_list`); one tool per app route. A description says what the tool does, when to use it
+  instead of its sibling, and what it changes or notifies, in at most about 350 characters, with
+  no error catalogue and no list of returned fields. Set `effect` when the HTTP method does not say
+  what the call does (a `POST` that updates or deletes); the annotations follow from it.
 - **Ask before what cannot be undone.** A tool that deletes, voids, revokes access or contacts
   people gets a `confirm` question; the server asks the user through the client before it runs.
+- **Keep the docs generated.** The tool tables in [docs/tools.md](docs/tools.md) come from the
+  code: after changing a tool, run `pnpm test -u` and commit the updated file.
 - **No upstream text in errors.** A failure maps to an error code the app's source contains
   (`src/app/contract.json`) or one the server raises itself (`src/app/errors.ts`), or to a
   status-derived code such as `upstream_http_<status>`. Nothing else from an error body is passed on.

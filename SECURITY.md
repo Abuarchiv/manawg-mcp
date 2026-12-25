@@ -21,7 +21,33 @@ assessment within 14 days.
 - Not in scope: denial of service through traffic volume, and problems that need an attacker who
   already holds the credential file or the HTTP API key.
 
+## Threat model
+
+What the server is built to withstand, and what it leaves to others:
+
+- **Another user's data.** In OAuth mode every request carries the user's own token, verified
+  against the project's keys and required to carry a `client_id`; the app applies its member checks
+  to every call. In session mode the server acts as one account, so whoever can reach it acts as
+  that account: keep it on stdio or loopback, or put an API key in front.
+- **A foreign web page.** Without CORS a request from a foreign `Origin` is refused, and a keyless
+  server on loopback also checks `Host`, so a page in the user's browser cannot use a local server.
+- **Leaking secrets to the model.** Errors carry only a code; upstream messages, URLs, tokens and
+  cookies never reach a tool result. Invite and calendar feed URLs are returned to the user's agent
+  with the instruction to show them to the user only.
+- **Prompt injection through flatmates.** Names, posts, chat and descriptions are written by other
+  people. The server tells the agent to treat them as data, and the actions that cannot be undone
+  or that contact people ask the user first, through the client. A client set to approve every call
+  removes that second line of defence.
+- **Writes booked twice or lost.** Every write carries an idempotency key, only routes that replay a
+  repeated key are retried after an unclear failure, and a write with an unknown outcome tells the
+  agent to read before trying again.
+- **Credentials at rest.** The session cache is written atomically with mode `0600` and is ignored
+  when it belongs to another account or project. Upstream URLs must use `https` outside loopback
+  and private networks.
+
+Known deviations from the MCP authorization spec (audience binding and token passthrough) are
+explained in the [self-hosting guide](docs/self-hosting.md#spec-conformance-and-known-limits).
+
 ## Supported versions
 
-Only the latest release, the latest commit on `main` and the hosted server, which runs `main`,
-are supported.
+Only the latest release, the latest commit on `main` and the hosted server are supported.

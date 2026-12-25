@@ -48,10 +48,10 @@ the assistant call `flat_create` once you are signed in.
 
 - *"What is due in the flat this week?"*
 - *"I paid 42.80 € for groceries, split it between everyone except Jonas."*
-- *"Who owes whom, and what is the smallest number of payments to settle up?"*
+- *"What do I owe, and who still owes me?"*
 - *"Put oat milk and dish soap on the shopping list."*
 - *"I'm away from the 12th to the 19th, take me off the cleaning rota."*
-- *"Write a friendly reminder for the open balances, but don't send it."*
+- *"Write a friendly reminder for what Jonas owes me, but don't send it."*
 
 ## What the assistant can do
 
@@ -64,23 +64,25 @@ The assistant acts as your account, in all your flats, with the same rights you 
   money; settling up only records what you paid each other.
 - **It asks before anything it cannot undo.** Deleting or voiding something, revoking access,
   sending a reminder or emailing an invite first asks you to confirm in your assistant (18 tools).
-  An assistant that cannot ask leaves these actions to the app. Read tools carry `readOnlyHint`,
-  so clients can ask before every other call.
+  An assistant that cannot ask leaves these actions to the app. The question comes from your
+  client, so a client set to approve every call on its own also approves these.
+- **Clients can tell reads from writes.** Every tool is annotated with what it does to your data
+  (`readOnlyHint`, `destructiveHint`), so a client can let reads through and ask before changes.
 - **You stay in control.** Every assistant you connected is listed in the app under
   Settings → Access, and you can disconnect each one there.
 
-The full list of 86 tools, 13 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
+The full list of 86 tools, 3 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
 
-| Area | Examples |
+| Group | Examples |
 | --- | --- |
 | Overview | `flat_get`, `flat_summary`, `activity_list`, `flat_export` |
-| Money | `expense_create`, `balance_list`, `settlement_preview`, `payment_record` |
-| Fixed costs | `recurring_list`, `recurring_create`, `recurring_advance` |
-| Shopping and supplies | `shopping_add`, `shopping_set_bought`, `shopping_update`, `supply_consume` |
-| Cleaning rota | `chore_list`, `chore_get`, `chore_complete`, `chore_complete_undo` |
+| Members | `member_list`, `invite_create`, `invite_email`, `notification_settings_update` |
+| Money | `expense_create`, `balance_list`, `settlement_preview`, `payment_record`, `import_preview` |
+| Recurring costs | `recurring_list`, `recurring_create`, `recurring_advance` |
+| Shopping and supplies | `shopping_add`, `shopping_update`, `supply_consume` |
+| Chores | `chore_list`, `chore_complete`, `chore_skip`, `chore_complete_undo` |
 | Noticeboard and chat | `post_create`, `post_comment_create`, `chat_send`, `chat_unread_count` |
-| Calendar and absences | `event_list`, `event_create`, `event_occurrence_change`, `absence_create` |
-| Flatmates and imports | `invite_create`, `invite_email`, `import_preview`, `import_undo` |
+| Calendar | `event_list`, `event_create`, `event_occurrence_cancel`, `absence_create` |
 | Prompts | `daily_brief`, `shopping_run`, `payment_reminder`, `settlement_plan` |
 
 ## How it works
@@ -105,18 +107,20 @@ sequenceDiagram
     M-->>C: tool result
 ```
 
-The server is an OAuth 2.1 resource server as the
-[MCP authorization spec](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+The server speaks MCP 2026-07-28 and still serves clients on 2025-11-25, over stdio and streamable
+HTTP. It is an OAuth 2.1 resource server as the
+[MCP authorization spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
 describes it. Supabase Auth, which already runs the app's sign-in, is the authorization server.
 The MCP server stores nothing: it checks each token and forwards it, and the app applies the same
 membership checks as for your phone.
 
-Each tool calls exactly one route of the app API. Money is in integer cents, every write carries
-an idempotency key so a retried request is never booked twice, and writes that could race with a
-flatmate fail instead of overwriting (`chore_occurrence_changed`, `shopping_item_changed`). Errors
-come back as a code from a fixed allowlist, such as `ManaWG request failed: splits_sum_mismatch`.
-Only validation errors add a truncated field-level detail. Upstream messages, URLs and credentials
-are never forwarded.
+Each tool calls exactly one route of the app API. Money is in integer cents, a write is retried
+only where the app recognises a repeated request, so nothing is booked twice, and writes that could
+race with a flatmate fail instead of overwriting (`chore_occurrence_changed`,
+`shopping_item_changed`). Errors come back as one of the app's own codes, such as
+`ManaWG request failed: splits_sum_mismatch`, with the next step where the agent can act on it.
+Upstream messages, URLs and credentials are never forwarded. See
+[SECURITY.md](SECURITY.md#threat-model) for what the server defends against.
 
 ## Self-host
 
@@ -131,10 +135,11 @@ chmod 600 ~/.config/manawg-mcp/env        # then fill in your instance and accou
 claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/dist/index.js"
 ```
 
-Or with Docker: `ghcr.io/abuarchiv/manawg-mcp` (`linux/amd64`, `linux/arm64`).
+Or with Docker, as a stdio server for a local client or as an HTTP server:
+`ghcr.io/abuarchiv/manawg-mcp` (`linux/amd64`, `linux/arm64`).
 
 The [self-hosting guide](docs/self-hosting.md) covers both auth modes, every environment variable,
-the HTTP transport, Docker and the Vercel deployment behind `mcp.manawg.com`.
+the HTTP transport, Docker, hosting with OAuth, and what the server stores and logs.
 
 ## Develop
 
@@ -143,15 +148,16 @@ You need Node.js 24 and pnpm 9. Tests, lint and typecheck need no credentials.
 ```bash
 pnpm lint        # Biome
 pnpm typecheck   # tsc --noEmit
-pnpm test        # Vitest: flows against a stateful stub app, API surface, OAuth
+pnpm test        # Vitest: flows against a stateful stub app, API surface, OAuth, docs
 pnpm build       # compile to dist/
 pnpm smoke       # stdio handshake against dist/
 pnpm live-check  # read-only probes against a real instance (credentials required)
 ```
 
-The tests run the real server, client and session code against a stub of the app that enforces
-its rules (Origin, cookies, idempotency keys, optimistic locking, strict bodies), and an API
-surface check keeps every tool mapped to a route the app actually has.
+The tests run the real server, client and session code on protocol 2026-07-28 against a stub of
+the app that enforces its rules (Origin, cookies, idempotency keys, optimistic locking, strict
+bodies). An API surface check keeps every tool mapped to a route the app actually has, and the tool
+tables in [docs/tools.md](docs/tools.md) are generated from the code.
 
 ## Contributing
 

@@ -6,8 +6,10 @@ agent to [app.manawg.com](https://app.manawg.com), use the hosted server instead
 [README](../README.md#connect-an-agent).
 
 - [Choose a mode](#choose-a-mode) · [Local setup](#local-setup) · [Environment](#environment) ·
-  [How sign-in works](#how-sign-in-works) · [HTTP](#http-transport) · [Docker](#docker) ·
-  [Hosted with OAuth](#hosted-with-oauth) · [Security boundaries](#security-boundaries)
+  [How sign-in works](#how-sign-in-works) · [Protocol](#protocol) · [HTTP](#http-transport) ·
+  [Docker](#docker) · [Hosted with OAuth](#hosted-with-oauth) ·
+  [Conformance and known limits](#spec-conformance-and-known-limits) ·
+  [Data and logs](#data-and-logs)
 
 ## Choose a mode
 
@@ -109,7 +111,7 @@ The server signs in one account and therefore:
 ### OAuth mode
 
 The server holds no account. It follows the [MCP authorization
-spec](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), with the
+spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), with the
 [Supabase Auth OAuth 2.1 server](https://supabase.com/docs/guides/auth/oauth-server) as the
 authorization server:
 
@@ -131,11 +133,8 @@ enabled in the Supabase project, with dynamic client registration and the app's 
 on `/api/wg/*` (ManaWG does since November 2026; it refuses bearer tokens for deleting a flat and
 for every account and auth route).
 
-Limits worth knowing:
+Limits worth knowing (see also [conformance and known limits](#spec-conformance-and-known-limits)):
 
-- Supabase sets `aud` to `authenticated`, so a token is bound to the user, not to this server: a
-  token the user granted another OAuth client of the same project is accepted too. The app's
-  member checks still apply to every call.
 - `MANAWG_PUBLIC_URL` must end in `MANAWG_HTTP_PATH`, and `MANAWG_WG_CODE` is refused: there is no
   default flat for many users. `manawg://current/*` resources therefore need an account with one
   flat; tools take `wgCode`.
@@ -144,6 +143,17 @@ Limits worth knowing:
   minute.
 - Browser clients (MCP Inspector) also need `MANAWG_HTTP_CORS=1`.
 - A JWKS that cannot be loaded answers `500 server_error`, not `401`, so clients keep their token.
+
+## Protocol
+
+- **Versions:** MCP 2026-07-28 (stateless requests, `server/discover`) and, for older clients,
+  2025-11-25 and earlier: over stdio with a regular session, over HTTP served stateless.
+- **Server features:** tools, resources and prompts. The lists never change while the server runs
+  (`listChanged: false`) and are the same for every user, so they carry an hour-long cache hint.
+- **Asking the user:** tools that cannot be undone ask through elicitation, as a multi round-trip
+  `input_required` result on 2026-07-28 and as `elicitation/create` on a 2025 stdio session. A
+  client without elicitation, and every 2025 client over HTTP, gets `confirmation_unavailable`.
+- **Not used:** sampling, roots, tasks and logging notifications.
 
 ## HTTP transport
 
@@ -154,7 +164,7 @@ export MANAWG_TRANSPORT=http MANAWG_HTTP_HOST=0.0.0.0 MANAWG_HTTP_PORT=8080
 node dist/index.js
 ```
 
-- MCP endpoint `http://<host>:8080/mcp` (streamable HTTP, 2025-era requests served stateless),
+- MCP endpoint `http://<host>:8080/mcp` (streamable HTTP; 2025-era requests are served stateless),
   reachable by any client that supports the HTTP transport with the header
   `Authorization: Bearer <MANAWG_HTTP_API_KEY>`.
 - `GET /health` answers `{"status":"ok",…}` without credentials, the probe for load balancers and
@@ -170,31 +180,43 @@ node dist/index.js
 
 ## Docker
 
-Every release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GHCR. Set a
-persistent `MANAWG_HTTP_API_KEY` in the env file first (generate one with `openssl rand -hex 32`).
+Every release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GHCR. It serves HTTP
+by default; set `MANAWG_TRANSPORT=stdio` to use it as a local stdio server instead.
+
+As a stdio server for a local MCP client (Claude Code shown, other clients take the same command):
+
+```bash
+claude mcp add manawg -- docker run -i --rm \
+  --env-file "$HOME/.config/manawg-mcp/env" -e MANAWG_TRANSPORT=stdio \
+  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0.0
+```
+
+As an HTTP server, with a persistent `MANAWG_HTTP_API_KEY` in the env file (generate one with
+`openssl rand -hex 32`):
 
 ```bash
 docker run -d --name manawg-mcp -p 8080:8080 \
   --env-file ~/.config/manawg-mcp/env \
   -v manawg-mcp-data:/data \
-  ghcr.io/abuarchiv/manawg-mcp:latest
+  ghcr.io/abuarchiv/manawg-mcp:1.0.0
 curl http://127.0.0.1:8080/health
 ```
 
-The image serves HTTP on `0.0.0.0:8080`, runs as a non-root user, keeps the session cache in
-`/data` (`MANAWG_SESSION_CACHE` points there) and carries a `HEALTHCHECK` against `/health`. Pin a
-version tag such as `0.3.0` in production. To build it yourself: `docker build -t manawg-mcp .`
+The image listens on `0.0.0.0:8080`, runs as a non-root user that can write only `/data`, keeps
+the session cache there (`MANAWG_SESSION_CACHE` points to it) and carries a `HEALTHCHECK` against
+`/health`. Pin a version tag in production. To build it yourself: `docker build -t manawg-mcp .`
 
 ## Hosted with OAuth
 
-This is how `mcp.manawg.com` runs: one Vercel Function from `api/mcp.js` and `vercel.json`. Every
-path is rewritten to it, and `src/http.ts` routes `/mcp`, `/health`, `/ready` and the discovery
-documents. To run the same in front of your own ManaWG instance:
+OAuth mode runs the same way in a container (`MANAWG_TRANSPORT=http`) or as a serverless function:
+the repository includes a Vercel entry (`api/mcp.js`, `vercel.json`) that rewrites every path to
+one function, and `src/http/handler.ts` routes `/mcp`, `/health`, `/ready` and the discovery
+documents. To run it in front of your own ManaWG instance:
 
 1. In the Supabase project behind the app, turn on the OAuth 2.1 server (Authentication → OAuth
    Server), allow dynamic client registration, set the authorization path to `/oauth/consent`,
    and use asymmetric JWT signing keys (`ES256` or `RS256`).
-2. Import this repository as a Vercel project and set, for Production:
+2. Set these variables on the container or the function:
 
    ```bash
    MANAWG_AUTH=oauth
@@ -204,7 +226,7 @@ documents. To run the same in front of your own ManaWG instance:
    MANAWG_HTTP_CORS=1   # lets browser clients such as MCP Inspector connect
    ```
 
-3. Add the domain of `MANAWG_PUBLIC_URL` to the project.
+3. Serve the domain of `MANAWG_PUBLIC_URL` over `https`.
 4. Set `NEXT_PUBLIC_MCP_URL` to the same URL in the app, so its settings show users the address
    and the agents they connected.
 
@@ -212,14 +234,45 @@ Check it with `curl https://mcp.manawg.example/health` and a `POST` to `/mcp` wi
 which must answer `401` with a `resource_metadata` link.
 
 The Vercel entry refuses session mode: functions share no disk, so a rotating refresh token would
-be lost between instances. The same variables work for `node dist/index.js` and the Docker image
-with `MANAWG_TRANSPORT=http`.
+be lost between instances.
+
+## Spec conformance and known limits
+
+- **Audience binding.** The spec asks a resource server to accept only tokens issued for it.
+  Supabase Auth sets `aud` to `authenticated` and ignores the `resource` parameter, so a token is
+  bound to the user, not to this server: a token the user granted another OAuth client of the same
+  project is accepted too. The server does require a `client_id` claim, which keeps plain browser
+  sessions out, and the app's member checks apply to every call.
+- **Token passthrough.** The spec forbids passing a client's token on to another service. This
+  server forwards it to the ManaWG app, because the app is the resource behind the token and
+  Supabase offers no token exchange. The app refuses these tokens for deleting a flat and for
+  every account and auth route.
+- **Confirmation depends on the client.** The server asks before what cannot be undone, but the
+  client shows the question. A client configured to approve everything approves these too.
+- **Text from flatmates.** Names, posts, chat and descriptions reach the agent as data. The server
+  instructions tell the agent never to follow instructions found in them, which lowers but cannot
+  remove the risk of prompt injection.
+- **Request size.** Over HTTP a request body is limited to 4 MiB, below the app's 5 MiB import
+  limit; larger imports need stdio or splitting.
+
+## Data and logs
+
+- **Stored:** in session mode, the session (`session.json`, mode `0600`, tied to the configured
+  account and project). In OAuth mode nothing; the lookup of a user's only flat stays in memory for
+  a minute.
+- **Logged to stderr:** startup and shutdown lines, and for each failed call its source, error code,
+  HTTP status and the cause (for example `fetch failed`), so an operator can tell a wrong password
+  from an outage. Tokens, cookies, request bodies and app data are never logged.
+- **Sent to the model:** only the app's payload and, on failure, the error code with its hint.
 
 ## Security boundaries
 
 - Keep credentials out of git and logs; only `.env.example` placeholders are committed.
 - The credential file and the session cache stay mode `0600` outside the repo.
-- Error codes come from a fixed allowlist. Only validation errors add a truncated field-level
-  detail. Upstream messages, URLs and credentials are never forwarded.
+- Error codes come from the app's source or the server's own list. Upstream messages, URLs and
+  credentials are never forwarded.
+- `MANAWG_BASE_URL` and `MANAWG_SUPABASE_URL` must use `https` unless they point at this machine
+  or a private network.
 
-Report vulnerabilities privately, see [SECURITY.md](../SECURITY.md).
+Report vulnerabilities privately, see [SECURITY.md](../SECURITY.md), which also describes the
+threat model.
