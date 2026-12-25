@@ -72,9 +72,11 @@ topic.
    GitHub Release with the changelog section as notes.
    A prerelease tag (`vX.Y.Z-rc.1`) does not move the `latest` image tag and is marked as a
    prerelease.
-3. A final job publishes `server.json` to the MCP Registry with the DNS key of `manawg.com`, kept as
-   the `MCP_PRIVATE_KEY` secret of the `mcp-registry` environment. Prereleases are not published
-   there.
+3. A final job publishes `server.json` to the MCP Registry. It signs in with the Ed25519 key kept as
+   the `MCP_PRIVATE_KEY` secret of the `mcp-registry` environment; the registry checks it against the
+   public key at `https://manawg.com/.well-known/mcp-registry-auth`, served by
+   [manawg-landing](https://github.com/Abuarchiv/manawg-landing). A new key means replacing both.
+   Prereleases are not published there.
 
 ## Licence
 

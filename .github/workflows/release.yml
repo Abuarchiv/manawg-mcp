@@ -143,5 +143,6 @@ jobs:
         env:
           MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
         run: |
-          ./mcp-publisher login dns --domain manawg.com
+          # The registry checks the signature against https://manawg.com/.well-known/mcp-registry-auth.
+          ./mcp-publisher login http --domain manawg.com
           ./mcp-publisher publish --skip-existing
