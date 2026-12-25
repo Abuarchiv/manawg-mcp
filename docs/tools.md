@@ -18,8 +18,11 @@ Read tools carry `readOnlyHint`, destructive tools `destructiveHint`. A tool ret
 payload as text and, when the payload is an object, as `structuredContent`.
 
 Results are bounded so they do not flood the context. A payload above 100 KB loses entries from its
-largest array (or its largest string, such as a CSV export) until it fits. Truncation is never
-silent: the result carries `"_mcp": { "truncated": true, "fields": […] }`.
+largest array (or its largest string, such as a CSV export), nested sections included, until it
+fits; the chat keeps its newest messages. Truncation is never silent: the result carries
+`"_mcp": { "truncated": true, "fields": [{ "field", "kept", "omitted" }], "hint" }`.
+`expenses_list` ends a page before the cap and returns `nextOffset` for the next one. Internal ids
+the app keeps for itself (`wgId`, `authUserId`, `importDuplicateKey`) are removed from every result.
 
 ### Overview
 

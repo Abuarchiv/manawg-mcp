@@ -498,6 +498,7 @@ it('pages expenses_list over the full list the app returns', async () => {
     payments: [],
     total: 5,
     hasMore: true,
+    nextOffset: 3,
   });
 });
 

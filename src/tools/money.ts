@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isRecord } from '../server/results.js';
+import { DEFAULT_MAX_BYTES, fitPage, isRecord } from '../server/results.js';
 import { defineTool } from './define.js';
 import {
   amountCents,
@@ -59,7 +59,7 @@ export const financeTools = [
     name: 'expenses_list',
     title: 'Read expenses and payments',
     description:
-      "Lists the flat's expenses, newest first by occurredAt, each with its splits (debtorMemberId, amountCents, settledAt) and the recorded cash payments, one page at a time. Use it to find an expense, split or payment id, to check updatedAt before expense_update, or to review history. For what others owe the caller use balances_get, for the amount to settle between two members use settlement_preview. Read only. The answer carries expenses, payments, total (all expenses) and hasMore; payments are returned in full on every page.",
+      "Lists the flat's expenses, newest first by occurredAt, each with its splits (debtorMemberId, amountCents, settledAt) and the recorded cash payments, one page at a time. Use it to find an expense, split or payment id, to check updatedAt before expense_update, or to review history. For what others owe the caller use balances_get, for the amount to settle between two members use settlement_preview. Read only. The answer carries expenses, payments, total (all expenses), hasMore and nextOffset; payments are returned in full on every page.",
     route: 'GET /expenses',
     // The app returns the whole history; paging happens in transform.
     query: () => ({}),
@@ -77,7 +77,7 @@ export const financeTools = [
         .min(0)
         .default(0)
         .describe(
-          'Number of newest expenses to skip. Use limit plus the previous offset while hasMore is true.',
+          'Number of newest expenses to skip. Pass the nextOffset of the previous page while hasMore is true.',
         ),
     }),
     transform: ({ limit, offset }, payload) => {
@@ -85,12 +85,18 @@ export const financeTools = [
         return payload;
       }
       const all = payload.expenses;
-      const page = all.slice(offset, offset + limit);
+      // The page ends where the answer would outgrow the result cap, so nextOffset never skips
+      // an expense that was cut; 1 KB stays free for the paging fields.
+      const room =
+        DEFAULT_MAX_BYTES - Buffer.byteLength(JSON.stringify({ ...payload, expenses: [] }));
+      const page = fitPage(all.slice(offset, offset + limit), room - 1_000);
+      const hasMore = offset + page.length < all.length;
       return {
         ...payload,
         expenses: page,
         total: all.length,
-        hasMore: offset + page.length < all.length,
+        hasMore,
+        ...(hasMore ? { nextOffset: offset + page.length } : {}),
       };
     },
   }),

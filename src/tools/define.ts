@@ -20,6 +20,8 @@ type ToolSpec<TInput extends z.ZodObject> = {
   query?(input: z.output<TInput>): QueryParams;
   /** Reshapes the route payload before it is returned to the model. */
   transform?(input: z.output<TInput>, payload: unknown): unknown;
+  /** The end of a list that survives a cut: `tail` for a list in chronological order. */
+  keep?: 'tail';
   /**
    * `destructive` tools are only registered when `MANAWG_ALLOW_DESTRUCTIVE` is set. Besides
    * deletions it covers tools that notify people (`reminder_send`, `invite_email`).

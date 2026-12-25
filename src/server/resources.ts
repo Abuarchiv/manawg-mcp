@@ -2,7 +2,7 @@ import { type McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import type { ManaWgClient, QueryParams, RequestScope, WgRequest } from '../app/client.js';
 import { describeError, describeFailure, ManaWgError, reportFailure } from '../app/errors.js';
 import { uuid } from '../tools/fields.js';
-import { capPayload, DEFAULT_MAX_BYTES, isRecord, type PayloadLimits } from './results.js';
+import { capPayload, isRecord, type PayloadLimits } from './results.js';
 
 /** Entities listed per template: enough to pick from, cheap to fetch on every resources/list. */
 export const ENTITY_LIST_LIMIT = 50;
@@ -174,7 +174,7 @@ async function readJsonResource(
 ) {
   try {
     const payload = await client.call(request);
-    const capped = capPayload(payload, { maxBytes: DEFAULT_MAX_BYTES, ...limits });
+    const capped = capPayload(payload, limits);
     return { contents: [{ uri: uri.href, mimeType: JSON_MIME, text: JSON.stringify(capped) }] };
   } catch (error) {
     throw new Error(reportFailure(`resources/read ${uri.href}`, error));

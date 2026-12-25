@@ -5,7 +5,7 @@ import { isReplayRoute } from '../app/contract.js';
 import { reportFailure } from '../app/errors.js';
 import { SHARE_CODE_PATTERN } from '../config.js';
 import { routeMethod, type ToolDef, toRequest } from '../tools/define.js';
-import { capPayload, DEFAULT_MAX_BYTES, isRecord } from './results.js';
+import { capPayload, isRecord } from './results.js';
 
 const wgCodeInput = z
   .string()
@@ -50,7 +50,7 @@ export function registerTool(server: McpServer, client: ManaWgClient, def: ToolD
       try {
         const upstream = await client.call(request);
         const shaped = def.transform ? def.transform(args, upstream) : upstream;
-        const payload = capPayload(shaped, { maxBytes: DEFAULT_MAX_BYTES });
+        const payload = capPayload(shaped, { keep: def.keep });
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
           ...(isRecord(payload) ? { structuredContent: payload } : {}),

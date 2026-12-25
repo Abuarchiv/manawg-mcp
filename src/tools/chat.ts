@@ -12,6 +12,8 @@ export const chatTools = [
     description:
       "Reads one page of the flat chat, newest messages by default, in chronological order. Use it to catch up or to find a message id for chat_edit, chat_react, chat_delete or chat_mark_read; it does not change the read marker (use chat_mark_read) and does not count unread messages (use chat_unread). To page back, send beforeId of the oldest message you have; a malformed id gives before_id_invalid. The result holds messages, their reactions and mentions, and each member's read position; deleted messages show no text.",
     route: 'GET /chat/messages',
+    // Oldest first: a cut keeps the newest messages, and beforeId pages back from the oldest kept.
+    keep: 'tail',
     input: z.strictObject({
       beforeId: uuid
         .optional()
