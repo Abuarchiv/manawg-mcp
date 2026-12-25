@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
-import { isoDateTime, uuid } from './fields.js';
+import { isoDate, isoDateTime, uuid } from './fields.js';
 
 /** The app rejects dates outside these years as typos (0026, 20266). */
 function yearInRange(value: string): boolean {
@@ -10,9 +10,7 @@ function yearInRange(value: string): boolean {
 
 const yearMessage = 'The year must be 1900..2200.';
 const dateTime = isoDateTime.refine(yearInRange, yearMessage);
-const when = z
-  .union([z.iso.date(), z.iso.datetime({ offset: true })])
-  .refine(yearInRange, yearMessage);
+const when = z.union([isoDate, isoDateTime]).refine(yearInRange, yearMessage);
 const eventTitle = z.string().trim().min(1).max(200);
 const eventDescription = z.string().trim().max(2000);
 const eventLocation = z.string().trim().max(200);

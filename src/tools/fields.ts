@@ -1,8 +1,20 @@
 import { z } from 'zod';
 import { SHARE_WEIGHT_MAX, SHARE_WEIGHT_MIN } from './split-shares.js';
 
-export const isoDateTime = z.iso.datetime({ offset: true });
-export const uuid = z.uuid();
+/**
+ * A string that `check` validates, advertised in JSON Schema by its `format` alone: zod would emit
+ * its full regex as `pattern`, which costs every client tokens on each field.
+ */
+function formatted(check: z.ZodType, format: string) {
+  return z
+    .string()
+    .refine((value) => check.safeParse(value).success, `Invalid ${format}`)
+    .meta({ format });
+}
+
+export const isoDateTime = formatted(z.iso.datetime({ offset: true }), 'date-time');
+export const isoDate = formatted(z.iso.date(), 'date');
+export const uuid = formatted(z.uuid(), 'uuid');
 export const splitSchema = z.strictObject({
   debtorMemberId: uuid.describe(
     'Member who owes this share, from member_list. The payer may appear here to cover their own share.',

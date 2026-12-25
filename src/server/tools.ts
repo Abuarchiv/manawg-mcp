@@ -19,11 +19,9 @@ const wgCodeInput = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(SHARE_CODE_PATTERN)
+  .refine((code) => SHARE_CODE_PATTERN.test(code), 'Invalid share code')
   .optional()
-  .describe(
-    'Share code of the flat (code from flat_list). Leave it out when the account belongs to one flat.',
-  );
+  .describe('Flat share code from flat_list; omit if the account has one flat.');
 
 /** WG-scoped tools take an optional `wgCode`, so one connection can serve several flats. */
 function inputSchema(def: ToolDef): z.ZodObject {
