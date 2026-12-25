@@ -206,6 +206,10 @@ The image listens on `0.0.0.0:8080`, runs as a non-root user that can write only
 the session cache there (`MANAWG_SESSION_CACHE` points to it) and carries a `HEALTHCHECK` against
 `/health`. Pin a version tag in production. To build it yourself: `docker build -t manawg-mcp .`
 
+Each release image has a build provenance attestation. Check that an image was built by this
+repository's release workflow with
+`gh attestation verify oci://ghcr.io/abuarchiv/manawg-mcp:1.0.0 -R Abuarchiv/manawg-mcp`.
+
 ## Hosted with OAuth
 
 OAuth mode runs the same way in a container (`MANAWG_TRANSPORT=http`) or as a serverless function:

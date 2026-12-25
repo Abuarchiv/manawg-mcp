@@ -14,6 +14,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points at a commit that is not on main"
+            exit 1
+          fi
       - name: Tag, package.json, server.json and changelog agree
         env:
           TAG: ${{ github.ref_name }}
@@ -25,8 +33,13 @@ jobs:
           version="${TAG#v}"
           package_version="$(node -p "require('./package.json').version")"
           server_version="$(node -p "require('./server.json').version")"
+          image="$(node -p "require('./server.json').packages[0].identifier")"
           if [ "$package_version" != "$version" ] || [ "$server_version" != "$version" ]; then
             echo "::error::Tag $TAG, package.json ($package_version) and server.json ($server_version) must carry the same version"
+            exit 1
+          fi
+          if [ "$image" != "ghcr.io/${GITHUB_REPOSITORY,,}:$version" ]; then
+            echo "::error::server.json names the image $image, expected ghcr.io/${GITHUB_REPOSITORY,,}:$version"
             exit 1
           fi
           node scripts/release-notes.mjs "$version" > /dev/null
@@ -39,6 +52,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # arm64 too, for Apple Silicon hosts and ARM servers.
@@ -63,6 +78,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -71,6 +87,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
 
   github-release:
     needs: publish-image
@@ -89,3 +110,38 @@ jobs:
           prerelease=""
           case "$TAG" in *-*) prerelease="--prerelease" ;; esac
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file release-notes.md $prerelease
+
+  mcp-registry:
+    needs: github-release
+    # The registry lists one latest version; a prerelease must not take that place.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # MCP_PRIVATE_KEY is a secret of this environment, which only release tags may use.
+    environment: mcp-registry
+    permissions:
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.42
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSL -o "$archive" "$base_url/$archive"
+          curl -fsSL -o "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Publish server.json
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: |
+          ./mcp-publisher login dns --domain manawg.com
+          ./mcp-publisher publish --skip-existing

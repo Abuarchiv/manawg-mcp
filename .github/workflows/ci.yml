@@ -57,3 +57,15 @@ jobs:
             -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
             | grep -q 'manawg-mcp'
           docker rm -f manawg-ci
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | timeout 20 docker run -i --rm \
+              -e MANAWG_TRANSPORT=stdio \
+              -e MANAWG_BASE_URL=https://example.invalid \
+              -e MANAWG_SUPABASE_URL=https://smoke.supabase.co \
+              -e MANAWG_SUPABASE_PUBLISHABLE_KEY=sb_publishable_smoke \
+              -e MANAWG_SUPABASE_REFRESH_TOKEN=refresh_token_smoke \
+              manawg-mcp:ci \
+            | grep '"name":"flat_list"' > /dev/null
