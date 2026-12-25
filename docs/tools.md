@@ -1,6 +1,6 @@
 # Tools, resources and prompts
 
-The reference for everything the server exposes: 86 tools in 10 groups, 3 resources and 4 prompts.
+The reference for everything the server exposes: 90 tools in 10 groups, 3 resources and 4 prompts.
 Each tool calls exactly one route of the ManaWG app API with the body that route accepts. A test
 fails when the app has a route that no tool or resource covers.
 
@@ -21,8 +21,8 @@ flat, carries `openWorldHint`.
 
 <!-- Generated from src/tools by test/docs-sync.test.ts: run `pnpm test -u` after changing a tool. -->
 
-86 tools in 10 groups. Effect is what a call does to the
-flat's data. † Asks first: the server asks the user to confirm through the client (18 tools).
+90 tools in 10 groups. Effect is what a call does to the
+flat's data. † Asks first: the server asks the user to confirm through the client (20 tools).
 
 ### Overview (`overview`)
 
@@ -91,6 +91,7 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | `shopping_update` | Tick off or edit a shopping item | update |
 | `shopping_delete` | Delete a shopping item | delete † |
 | `shopping_clear_bought` | Delete all bought items (admin) | delete † |
+| `shopping_trip_announce` | Announce a shopping trip | create † |
 
 ### Supplies (`supplies`)
 
@@ -112,6 +113,8 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | `chore_update` | Edit a chore | update |
 | `chore_complete` | Complete a chore | update |
 | `chore_skip` | Skip a chore round | update |
+| `chore_restart` | Reschedule overdue chores | update |
+| `chore_remind` | Remind a flatmate of an overdue chore | create † |
 | `chore_complete_undo` | Undo a chore completion | delete |
 | `chore_delete` | Delete a chore | delete † |
 
@@ -156,6 +159,7 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | `absence_list` | List absences | read |
 | `absence_create` | Record an absence | create |
 | `absence_delete` | Delete an absence | delete † |
+| `absence_handover` | Hand over chores during an absence | update |
 | `calendar_feed_get` | Get the calendar feed | read |
 | `calendar_feed_create` | Create the calendar feed | create |
 | `calendar_feed_revoke` | Revoke the calendar feed | delete † |

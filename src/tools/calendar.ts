@@ -230,6 +230,28 @@ export const calendarTools = [
     }),
   }),
   defineTool({
+    name: 'absence_handover',
+    title: 'Hand over chores during an absence',
+    description:
+      "Give the caller's chores that fall due during one of their own absences to flatmates, chore by chore. Use it after absence_create; other reassignments go through chore_update. Skips chores not with the caller or not due in that absence, and recipients who are away or moved out. Closes open swap requests; a chore due within a day pushes its new assignee.",
+    route: 'POST /absences/{id}/handover',
+    effect: 'update',
+    idempotent: true,
+    input: z.strictObject({
+      id: uuid.describe("Id of the caller's own absence, from absence_list."),
+      handovers: z
+        .array(
+          z.strictObject({
+            choreId: uuid.describe('Chore id from chore_list.'),
+            toMemberId: uuid.describe('Flatmate who takes it over, from flat_get.'),
+          }),
+        )
+        .min(1)
+        .max(100)
+        .describe('Which flatmate takes over which chore.'),
+    }),
+  }),
+  defineTool({
     name: 'calendar_feed_get',
     title: 'Get the calendar feed',
     description:

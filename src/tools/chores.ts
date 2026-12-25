@@ -172,6 +172,41 @@ export const choreTools = [
     }),
   }),
   defineTool({
+    name: 'chore_restart',
+    title: 'Reschedule overdue chores',
+    description:
+      'Give overdue chores new due dates in one call without crediting anyone, for example after a holiday. Only chores due before today move; each new date must lie between today and 6 days ahead, Berlin time. A chore done or edited meanwhile is skipped. For a single round use chore_skip. Returns moved and skipped ids.',
+    route: 'POST /chores/restart',
+    effect: 'update',
+    idempotent: true,
+    input: z.strictObject({
+      chores: z
+        .array(
+          z.strictObject({
+            id: uuid.describe('Id of an overdue chore, from chore_list.'),
+            expectedNextDueAt: isoDateTime.describe(
+              'nextDueAt of the chore from chore_list, unchanged.',
+            ),
+            nextDueAt: isoDateTime.describe('New due time, today to 6 days ahead.'),
+          }),
+        )
+        .min(1)
+        .max(100)
+        .describe('Chores to move, each with its new due time.'),
+    }),
+  }),
+  defineTool({
+    name: 'chore_remind',
+    title: 'Remind a flatmate of an overdue chore',
+    description:
+      "Push the member assigned to an overdue chore, only on explicit request. Not for the caller's own chores; once per chore and day for the whole flat. Refused while the assignee is away, has chore pushes off or no push set up, or is in quiet hours. Returns whether the push was delivered.",
+    route: 'POST /chores/{id}/remind',
+    confirm: () => 'Send the flatmate a push about this overdue chore?',
+    input: z.strictObject({
+      id: uuid.describe('Id of an overdue chore, from chore_list.'),
+    }),
+  }),
+  defineTool({
     name: 'chore_complete_undo',
     title: 'Undo a chore completion',
     description:

@@ -63,7 +63,7 @@ The assistant acts as your account, in all your flats, with the same rights you 
 - **It cannot** delete a flat, change your account or sign-in, or move money. ManaWG never moves
   money; settling up only records what you paid each other.
 - **It asks before anything it cannot undo.** Deleting or voiding something, revoking access,
-  sending a reminder or emailing an invite first asks you to confirm in your assistant (18 tools).
+  sending a reminder or emailing an invite first asks you to confirm in your assistant (20 tools).
   An assistant that cannot ask leaves these actions to the app. The question comes from your
   client, so a client set to approve every call on its own also approves these.
 - **Clients can tell reads from writes.** Every tool is annotated with what it does to your data
@@ -71,7 +71,7 @@ The assistant acts as your account, in all your flats, with the same rights you 
 - **You stay in control.** Every assistant you connected is listed in the app under
   Settings → Access, and you can disconnect each one there.
 
-The full list of 86 tools, 3 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
+The full list of 90 tools, 3 resources and 4 prompts is in [docs/tools.md](docs/tools.md).
 
 | Group | Examples |
 | --- | --- |
@@ -79,10 +79,10 @@ The full list of 86 tools, 3 resources and 4 prompts is in [docs/tools.md](docs/
 | Members | `member_list`, `invite_create`, `invite_email`, `notification_settings_update` |
 | Money | `expense_create`, `balance_list`, `settlement_preview`, `payment_record`, `import_preview` |
 | Recurring costs | `recurring_list`, `recurring_create`, `recurring_advance` |
-| Shopping and supplies | `shopping_add`, `shopping_update`, `supply_consume` |
-| Chores | `chore_list`, `chore_complete`, `chore_skip`, `chore_complete_undo` |
+| Shopping and supplies | `shopping_add`, `shopping_update`, `shopping_trip_announce`, `supply_consume` |
+| Chores | `chore_list`, `chore_complete`, `chore_remind`, `chore_restart` |
 | Noticeboard and chat | `post_create`, `post_comment_create`, `chat_send`, `chat_unread_count` |
-| Calendar | `event_list`, `event_create`, `event_occurrence_cancel`, `absence_create` |
+| Calendar | `event_list`, `event_create`, `absence_create`, `absence_handover` |
 | Prompts | `daily_brief`, `shopping_run`, `payment_reminder`, `settlement_plan` |
 
 ## How it works

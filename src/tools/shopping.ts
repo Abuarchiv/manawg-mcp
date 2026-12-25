@@ -99,4 +99,13 @@ export const shoppingTools = [
     confirm: () => 'Remove every bought item from the shopping list?',
     input: z.strictObject({}),
   }),
+  defineTool({
+    name: 'shopping_trip_announce',
+    title: 'Announce a shopping trip',
+    description:
+      'Tell the flatmates by push that the caller is going shopping, so they can add to the list. Only on explicit request. Refused when nothing on the list is open, when the caller lives alone, and within 2 hours of their last announcement. Returns how many pushes were sent.',
+    route: 'POST /shopping/trip',
+    confirm: () => 'Tell your flatmates by push that you are going shopping?',
+    input: z.strictObject({}),
+  }),
 ];
