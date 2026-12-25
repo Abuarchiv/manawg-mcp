@@ -27,7 +27,7 @@
 [ManaWG](https://github.com/Abuarchiv/manawg) is the free, open-source app for shared flats
 (*WG*, from the German *Wohngemeinschaft*). This server lets an assistant work with your flat the
 way you do in the app: it reads what is due, books what you just paid, puts milk on the list, and
-tells you who owes whom.
+tells you what you owe and who still owes you.
 
 ## Connect an agent
 
