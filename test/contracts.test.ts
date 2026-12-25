@@ -1,8 +1,8 @@
 import type { Client } from '@modelcontextprotocol/client';
 import { expect, it, vi } from 'vitest';
-import type { WgRequest } from '../src/manawg-client.js';
-import { buildServer } from '../src/server.js';
-import { TOOL_DEFS } from '../src/tools/registry.js';
+import type { WgRequest } from '../src/app/client.js';
+import { buildServer } from '../src/server/build.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
 import { connectClient, useCleanup } from './helpers/app.js';
 
 // Input rules the app enforces. The MCP must reject these calls itself, before any request, and

@@ -11,7 +11,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createSessionController, MAX_CHUNK_SIZE, sessionCookiePairs } from '../src/auth.js';
+import {
+  createSessionController,
+  MAX_CHUNK_SIZE,
+  sessionCookiePairs,
+} from '../src/auth/session.js';
 import type { SupabaseAuthConfig } from '../src/config.js';
 
 const SUPABASE_URL = 'https://project.supabase.co';

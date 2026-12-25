@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { SAFE_UPSTREAM_CODES } from '../src/errors.js';
-import { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } from '../src/resources.js';
-import { TOOL_DEFS } from '../src/tools/registry.js';
+import { SAFE_UPSTREAM_CODES } from '../src/app/errors.js';
+import { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } from '../src/server/resources.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
 import snapshot from './fixtures/app-routes.json' with { type: 'json' };
 
 // Every tool and resource must call a route the app serves. test/fixtures/app-routes.json is a
@@ -17,8 +17,6 @@ function toEndpoint(method: string, scope: 'wg' | 'account' | undefined, path: s
   const base = scope === 'account' ? [] : ['{}'];
   return `${method} ${['/api/wg', ...base, ...segments].filter(Boolean).join('/')}`;
 }
-
-const placeholder = new Proxy({}, { get: () => PLACEHOLDER });
 
 // App routes no tool or resource calls, each with the reason. A new app route must either get a
 // tool or an entry here, and an entry for a route that is now exposed or gone fails the test.
@@ -38,10 +36,18 @@ const INTENTIONALLY_UNEXPOSED: Record<string, string> = {
   'POST /api/wg/{}/notifications': 'push subscriptions belong to a browser, plus test_notification',
 };
 
-const toolEndpoints = TOOL_DEFS.map((tool) => ({
-  name: tool.name,
-  endpoint: toEndpoint(tool.method, tool.scope, tool.path(placeholder)),
-}));
+const toolEndpoints = TOOL_DEFS.map((tool) => {
+  const [method = '', path = ''] = tool.route.split(' ');
+  const segments = path.split('/').filter(Boolean);
+  return {
+    name: tool.name,
+    endpoint: toEndpoint(
+      method,
+      tool.scope,
+      segments.map((s) => (s.startsWith('{') ? PLACEHOLDER : s)),
+    ),
+  };
+});
 const resourceEndpoints = [
   ...RESOURCE_DEFS.map((def) => toEndpoint('GET', def.scope, def.path)),
   ...RESOURCE_TEMPLATE_DEFS.map((def) => toEndpoint('GET', undefined, def.path(PLACEHOLDER))),

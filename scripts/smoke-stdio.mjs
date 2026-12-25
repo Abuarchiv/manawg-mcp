@@ -15,9 +15,9 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const serverPath = join(dist, 'index.js');
 
 const load = (file) => import(pathToFileURL(join(dist, file)).href);
-const { TOOL_DEFS, selectTools } = await load('tools/registry.js');
-const { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } = await load('resources.js');
-const { PROMPT_DEFS } = await load('prompts.js');
+const { TOOL_DEFS, selectTools } = await load('tools/index.js');
+const { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } = await load('server/resources.js');
+const { PROMPT_DEFS } = await load('server/prompts.js');
 
 function childEnv(allowDestructive) {
   return {

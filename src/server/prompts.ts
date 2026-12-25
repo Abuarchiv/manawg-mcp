@@ -1,5 +1,6 @@
+import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import type { ToolsetName } from './toolsets.js';
+import type { ToolsetName } from '../tools/toolsets.js';
 
 type PromptArgs = Record<string, string | undefined>;
 
@@ -99,3 +100,21 @@ Answer in the language of the conversation:
 IMPORTANT: do not call settlement_commit. The plan is only a suggestion; carrying it out needs explicit approval.`,
   },
 ];
+
+export function registerPrompt(server: McpServer, def: PromptDef): void {
+  server.registerPrompt(
+    def.name,
+    { title: def.title, description: def.description, argsSchema: def.args },
+    (args) => ({
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: def.render(args),
+          },
+        },
+      ],
+    }),
+  );
+}

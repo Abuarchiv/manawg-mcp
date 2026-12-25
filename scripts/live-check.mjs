@@ -5,10 +5,10 @@
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { createSessionController } from '../dist/auth.js';
+import { createManaWgClient, sessionCredentials } from '../dist/app/client.js';
+import { ManaWgError } from '../dist/app/errors.js';
+import { createSessionController } from '../dist/auth/session.js';
 import { loadConfig } from '../dist/config.js';
-import { ManaWgError } from '../dist/errors.js';
-import { createManaWgClient, sessionCredentials } from '../dist/manawg-client.js';
 
 function mask(value) {
   if (!value) {

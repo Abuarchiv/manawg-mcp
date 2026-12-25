@@ -1,9 +1,9 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { expect, it } from 'vitest';
+import type { ManaWgClient } from '../src/app/client.js';
 import { loadConfig } from '../src/config.js';
-import type { ManaWgClient } from '../src/manawg-client.js';
-import { buildServer } from '../src/server.js';
-import { selectTools, TOOL_DEFS } from '../src/tools/registry.js';
+import { buildServer } from '../src/server/build.js';
+import { selectTools, TOOL_DEFS } from '../src/tools/index.js';
 
 function validEnv(): NodeJS.ProcessEnv {
   return {

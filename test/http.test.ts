@@ -3,15 +3,15 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { McpServer } from '@modelcontextprotocol/server';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import type { ManaWgClient } from '../src/app/client.js';
+import { createHttpHandler } from '../src/http/handler.js';
 import {
-  createHttpHandler,
   type HttpServerOptions,
   type RunningHttpServer,
   startHttpServer,
-} from '../src/http.js';
-import type { ManaWgClient } from '../src/manawg-client.js';
-import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server.js';
-import { selectTools, TOOL_DEFS } from '../src/tools/registry.js';
+} from '../src/http/node.js';
+import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server/build.js';
+import { selectTools, TOOL_DEFS } from '../src/tools/index.js';
 import { useCleanup } from './helpers/app.js';
 
 const later = useCleanup();

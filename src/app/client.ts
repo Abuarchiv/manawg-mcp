@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { SessionController } from './auth.js';
-import { type AppConfig, SHARE_CODE_PATTERN } from './config.js';
+import type { SessionController } from '../auth/session.js';
+import { type AppConfig, SHARE_CODE_PATTERN } from '../config.js';
+import { isRecord } from '../server/results.js';
 import { DETAIL_SAFE_CODE, isSafeCode, ManaWgError } from './errors.js';
-import { isRecord } from './payload.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 

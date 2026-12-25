@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { splitByShares } from '../split-shares.js';
+import { defineTool } from './define.js';
 import {
   amountCents,
   description,
@@ -9,8 +9,8 @@ import {
   shareList,
   splitList,
   uuid,
-} from './shared.js';
-import { defineTool } from './types.js';
+} from './fields.js';
+import { splitByShares } from './split-shares.js';
 
 const templateId = uuid.describe(
   'Id of the fixed-cost template, as returned in recurringExpenses[].id by recurring_list or in recurringExpense.id by recurring_create.',
@@ -43,25 +43,23 @@ export const recurringTools = [
     title: 'Read fixed costs',
     description:
       'List all fixed-cost templates (recurring expenses such as rent or internet) of the flat, ordered by nextDueAt, at most 500. Use it to find a template id or to see what is due next; use recurring_get for a single template and expenses_list for charges that were already booked. Read-only. Each entry has description, category, amountCents, paidByMemberId, intervalMonths, nextDueAt, pausedAt (null when active) and splits (debtorMemberId, amountCents and, for a split by shares, the weight in shares); currency is always EUR.',
-    method: 'GET',
+    route: 'GET /recurring-expenses',
     input: z.strictObject({}),
-    path: () => ['recurring-expenses'],
   }),
   defineTool({
     name: 'recurring_get',
     title: 'Read one fixed cost',
     description:
       'Read one fixed-cost template with its splits (including the weight shares of a split by shares), by id. Use it to get the current nextDueAt before recurring_update or recurring_advance; use recurring_list when you do not know the id yet. Read-only. Answers 404 recurring_expense_not_found for an unknown id or an id of another flat.',
-    method: 'GET',
+    route: 'GET /recurring-expenses/{id}',
     input: z.strictObject({ id: templateId }),
-    path: (input) => ['recurring-expenses', input.id],
   }),
   defineTool({
     name: 'recurring_create',
     title: 'Create a fixed cost',
     description:
       'Create a new fixed-cost template (for example monthly rent) that the app books automatically as an expense every intervalMonths, starting at nextDueAt, split in cents (splits) or by weights (splitShares, for example by room size). Exactly one of the two is required. Use it for charges that repeat; for a one-off payment use expense_create. It does not book a charge itself. Any member may create one. If paidByMemberId is not you, you must carry a positive share in splits, otherwise 403 paid_by_must_include_caller; members who left fail with 400 member_not_in_wg. Returns the new template as recurringExpense. The call carries an idempotency key, so a retried request is not created twice.',
-    method: 'POST',
+    route: 'POST /recurring-expenses',
     input: z
       .strictObject({
         description: description.describe(
@@ -92,7 +90,6 @@ export const recurringTools = [
         message: 'Send exactly one of splits and splitShares',
         path: ['splits'],
       }),
-    path: () => ['recurring-expenses'],
     // The app checks the cents against the weights, so a split by shares is turned into both here.
     body: ({ splitShares, ...rest }) =>
       splitShares ? { ...rest, splits: splitByShares(rest.amountCents, splitShares, true) } : rest,
@@ -102,7 +99,7 @@ export const recurringTools = [
     title: 'Edit or pause a fixed cost',
     description:
       'Change a fixed-cost template or pause and resume it (paused). Send only the fields to change; at least one is required (400 invalid_body otherwise). Use it for edits and pausing; to skip one cycle use recurring_advance, to remove the template for good use recurring_delete. Only the creator of the template or a flat admin may call it, others get 403 not_owner. Resuming does not book the missed cycles: the due date jumps to the next cycle day from today. Changing amountCents, paidByMemberId or splits is checked like recurring_create (403 paid_by_must_include_caller, 400 splits_sum_mismatch). A template split by shares follows a new amountCents on its own, so send amountCents alone; a template with cents splits needs new splits that add up. Pass expectedNextDueAt to guard against concurrent edits or bookings: if the template moved meanwhile, the call fails with 409 recurring_expense_changed and nothing is written; read it again with recurring_get and decide. Returns the updated template as recurringExpense.',
-    method: 'PATCH',
+    route: 'PATCH /recurring-expenses/{id}',
     input: z
       .strictObject({
         id: templateId,
@@ -149,7 +146,6 @@ export const recurringTools = [
         message: 'splitShares needs amountCents, the amount the weights are applied to',
         path: ['amountCents'],
       }),
-    path: (input) => ['recurring-expenses', input.id],
     body: ({ id: _id, splitShares, ...rest }) =>
       splitShares && rest.amountCents !== undefined
         ? { ...rest, splits: splitByShares(rest.amountCents, splitShares, true) }
@@ -160,23 +156,20 @@ export const recurringTools = [
     title: 'Advance a fixed cost now',
     description:
       'Skip ahead one cycle: moves ONLY nextDueAt on by intervalMonths, without creating an expense. It only works once an expense was booked for the current due date, otherwise 409 recurring_expense_not_booked, and a paused template answers 400 recurring_paused. Any member may call it. To book the due payment use expense_create with recurringExpenseId and expectedRecurringNextDueAt instead: it creates the expense and advances the template in one step. To change the schedule itself use recurring_update. expectedNextDueAt is required and prevents double advancing: if the cycle was already advanced, 409 recurring_expense_already_advanced and nothing changes. Returns the updated template as recurringExpense.',
-    method: 'PATCH',
+    route: 'PATCH /recurring-expenses',
     input: z.strictObject({
       id: templateId,
       expectedNextDueAt: isoDateTime.describe(expectedDueAt),
     }),
-    path: () => ['recurring-expenses'],
-    body: (input) => input,
   }),
   defineTool({
     name: 'recurring_delete',
     title: 'Delete a fixed cost',
     description:
       'Permanently delete a fixed-cost template, so the app stops booking it automatically. Expenses that were already booked from it stay. It cannot be undone; to stop bookings only for a while use recurring_update with paused true. Only the creator of the template or a flat admin may call it, others get 403 not_owner; an unknown id answers 404 recurring_expense_not_found. Returns { deleted: true }.',
-    method: 'DELETE',
+    route: 'DELETE /recurring-expenses',
     gate: 'destructive',
     input: z.strictObject({ id: templateId }),
-    path: () => ['recurring-expenses'],
     body: (input) => ({ id: input.id }),
   }),
 ];

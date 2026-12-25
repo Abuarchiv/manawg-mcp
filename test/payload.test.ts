@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { capPayload } from '../src/payload.js';
+import { capPayload } from '../src/server/results.js';
 
 it('shrinks the largest array until the byte cap holds', () => {
   const result = capPayload(

@@ -1,8 +1,8 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { httpHandlerOptions, serverFactory } from './app.js';
+import { errorMessage } from './app/errors.js';
 import { type AppConfig, loadConfig } from './config.js';
-import { errorMessage } from './errors.js';
-import { startHttpServer } from './http.js';
+import { startHttpServer } from './http/node.js';
+import { httpHandlerOptions, serverFactory } from './runtime.js';
 
 function readConfig(): AppConfig {
   try {

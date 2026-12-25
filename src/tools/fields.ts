@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SHARE_WEIGHT_MAX, SHARE_WEIGHT_MIN } from '../split-shares.js';
+import { SHARE_WEIGHT_MAX, SHARE_WEIGHT_MIN } from './split-shares.js';
 
 export const isoDateTime = z.iso.datetime({ offset: true });
 export const uuid = z.uuid();
@@ -46,6 +46,3 @@ export const expenseCategory = z.enum([
   'other',
 ]);
 export const imageUrl = z.string().trim().max(2048).optional();
-
-/** Request body of a tool whose `id` is a path segment: the rest of the input. */
-export const withoutId = <T extends { id: string }>({ id: _id, ...rest }: T): Omit<T, 'id'> => rest;

@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { isToolsetName, TOOLSET_NAMES, type ToolsetName } from './toolsets.js';
+import { isToolsetName, TOOLSET_NAMES, type ToolsetName } from './tools/toolsets.js';
 
 /** Per-attempt timeout of an app request and of a Supabase token call. */
 export const DEFAULT_TIMEOUT_MS = 10_000;

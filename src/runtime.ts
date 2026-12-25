@@ -1,11 +1,11 @@
 import type { McpServerFactory } from '@modelcontextprotocol/server';
-import { createSessionController } from './auth.js';
+import { bearerCredentials, createManaWgClient, sessionCredentials } from './app/client.js';
+import { describeFailure } from './app/errors.js';
+import { supabaseTokenVerifier } from './auth/oauth.js';
+import { createSessionController } from './auth/session.js';
 import type { AppConfig } from './config.js';
-import { describeFailure } from './errors.js';
-import type { HttpAuth, HttpHandlerOptions } from './http.js';
-import { bearerCredentials, createManaWgClient, sessionCredentials } from './manawg-client.js';
-import { supabaseTokenVerifier } from './oauth.js';
-import { buildServer } from './server.js';
+import type { HttpAuth, HttpHandlerOptions } from './http/handler.js';
+import { buildServer } from './server/build.js';
 
 /**
  * One MCP server per serving unit. In session mode every instance shares the server's own

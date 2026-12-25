@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { describeError, describeFailure, isSafeCode, ManaWgError } from '../src/errors.js';
+import { describeError, describeFailure, isSafeCode, ManaWgError } from '../src/app/errors.js';
 
 it('tells the model the code, the next step and the retry delay, but not unrelated detail', () => {
   expect(describeError(new ManaWgError('too_many_requests', 429, { retryAfterSeconds: 7 }))).toBe(

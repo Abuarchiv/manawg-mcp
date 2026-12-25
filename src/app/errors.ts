@@ -333,3 +333,9 @@ export function describeFailure(source: string, error: unknown): string {
   const stack = error instanceof Error && error.stack ? `\n${error.stack}` : '';
   return `failure source=${source} kind=internal name=${name}${stack}`;
 }
+
+/** Logs the cause server-side and returns the text the model is allowed to see. */
+export function reportFailure(source: string, error: unknown): string {
+  console.error(describeFailure(source, error));
+  return describeError(error);
+}

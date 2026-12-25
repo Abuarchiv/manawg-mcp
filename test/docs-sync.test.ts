@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server.js';
-import { TOOL_DEFS } from '../src/tools/registry.js';
-import { TOOLSET_NAMES } from '../src/toolsets.js';
+import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server/build.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
+import { TOOLSET_NAMES } from '../src/tools/toolsets.js';
 import { connectClient, useCleanup } from './helpers/app.js';
 
 const later = useCleanup();

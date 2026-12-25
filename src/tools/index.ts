@@ -1,16 +1,16 @@
-import { TOOLSET_NAMES, type ToolsetName, toolsetEnabled } from '../toolsets.js';
 import { calendarTools } from './calendar.js';
 import { chatTools } from './chat.js';
 import { choreTools } from './chores.js';
-import { financeTools } from './finance.js';
+import type { ToolDef } from './define.js';
 import { householdTools } from './household.js';
-import { inventoryTools } from './inventory.js';
 import { memberTools } from './members.js';
-import { noteTools } from './notes.js';
+import { financeTools } from './money.js';
 import { overviewTools } from './overview.js';
+import { noteTools } from './posts.js';
 import { recurringTools } from './recurring.js';
 import { shoppingTools } from './shopping.js';
-import type { ToolDef } from './types.js';
+import { inventoryTools } from './supplies.js';
+import { TOOLSET_NAMES, type ToolsetName, toolsetEnabled } from './toolsets.js';
 
 /** The tools of each MANAWG_TOOLSETS group (names in ../toolsets.ts). */
 const TOOLSETS = {

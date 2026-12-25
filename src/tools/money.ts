@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isRecord } from '../payload.js';
-import { splitByShares } from '../split-shares.js';
+import { isRecord } from '../server/results.js';
+import { defineTool } from './define.js';
 import {
   amountCents,
   currency,
@@ -11,8 +11,8 @@ import {
   shareList,
   splitList,
   uuid,
-} from './shared.js';
-import { defineTool } from './types.js';
+} from './fields.js';
+import { splitByShares } from './split-shares.js';
 
 // Loose because the app returns more keys (remainingCents, expenseId, reason) than it checks;
 // settlement_commit sends back only the checked ones.
@@ -60,7 +60,9 @@ export const financeTools = [
     title: 'Read expenses and payments',
     description:
       "Lists the flat's expenses, newest first by occurredAt, each with its splits (debtorMemberId, amountCents, settledAt) and the recorded cash payments, one page at a time. Use it to find an expense, split or payment id, to check updatedAt before expense_update, or to review history. For what others owe the caller use balances_get, for the amount to settle between two members use settlement_preview. Read only. The answer carries expenses, payments, total (all expenses) and hasMore; payments are returned in full on every page.",
-    method: 'GET',
+    route: 'GET /expenses',
+    // The app returns the whole history; paging happens in transform.
+    query: () => ({}),
     input: z.strictObject({
       limit: z
         .number()
@@ -78,7 +80,6 @@ export const financeTools = [
           'Number of newest expenses to skip. Use limit plus the previous offset while hasMore is true.',
         ),
     }),
-    path: () => ['expenses'],
     transform: ({ limit, offset }, payload) => {
       if (!isRecord(payload) || !Array.isArray(payload.expenses)) {
         return payload;
@@ -98,7 +99,7 @@ export const financeTools = [
     title: 'Create an expense',
     description:
       'Creates one expense in the flat, paid by the caller or by paidByMemberId and divided into debtor splits whose sum must equal amountCents (otherwise splits_sum_mismatch). Give the split either as splits (exact cents per member) or as splitShares (weights 1 to 9 per member, for example by room size; the cents are worked out for you with largest-remainder rounding). Use it for a new purchase or for booking a due fixed cost; to change an existing expense use expense_update, to repay a debt use cash_payment_record or settlement_commit. If someone else paid, the caller must carry a positive share (otherwise paid_by_must_include_caller). To book a due fixed cost send recurringExpenseId and expectedRecurringNextDueAt together (nextDueAt from recurring_get): the expense is created and the template advanced in one step. Side effects: posts a chat notice and notifies the other members by push, not the caller. The answer holds the created expense and a warning that is null when notifications went out normally.',
-    method: 'POST',
+    route: 'POST /expenses',
     input: z
       .strictObject({
         amountCents: amountCents.describe(
@@ -154,7 +155,6 @@ export const financeTools = [
         message: 'Send exactly one of splits and splitShares',
         path: ['splits'],
       }),
-    path: () => ['expenses'],
     // The app stores cents per debtor only, so a split by shares is turned into cents here.
     body: ({ splitShares, ...rest }) =>
       splitShares ? { ...rest, splits: splitByShares(rest.amountCents, splitShares, false) } : rest,
@@ -164,7 +164,7 @@ export const financeTools = [
     title: 'Edit an expense',
     description:
       'Edits an existing expense: description, category, total amount, splits (or splitShares) or receipt image. Only the payer may edit (otherwise not_payer). To remove an expense, use expense_delete. Send only the fields to change. A new amountCents needs the complete replacement splits in the same call (splits_required_with_amount), and the currency cannot be changed. To change only the weights of a split by shares, send splitShares together with the current total as amountCents. Splits that stay the same keep their settled state. Pass expectedUpdatedAt (updatedAt from expenses_list) to refuse a stale edit: 409 expense_changed means read again and decide. Side effects: members whose share changed get a push, and the chat notice is refreshed when description or amount changes. The answer holds the updated expense.',
-    method: 'PATCH',
+    route: 'PATCH /expenses/{id}',
     input: z
       .strictObject({
         id: uuid.describe('Id of the expense to edit, from expenses_list.'),
@@ -204,7 +204,6 @@ export const financeTools = [
         message: 'splitShares needs amountCents, the total the weights are applied to',
         path: ['amountCents'],
       }),
-    path: (input) => ['expenses', input.id],
     body: ({ id: _id, splitShares, amountCents, ...rest }) => ({
       ...rest,
       ...(amountCents === undefined ? {} : { amountCents }),
@@ -218,19 +217,18 @@ export const financeTools = [
     title: 'Delete an expense',
     description:
       "Permanently deletes one expense with its splits and removes its chat notice; this cannot be undone. Use it only for typos, duplicates or invented entries; to correct values use expense_update, to take back a cash payment use cash_payment_void. Allowed for the payer or any debtor of the expense (otherwise not_owner). Refused with 409 expense_has_settled_shares when another debtor's share was already settled. Members whose balance changes are notified by push.",
-    method: 'DELETE',
+    route: 'DELETE /expenses/{id}',
     gate: 'destructive',
     input: z.strictObject({
       id: uuid.describe('Id of the expense to delete, from expenses_list.'),
     }),
-    path: (input) => ['expenses', input.id],
   }),
   defineTool({
     name: 'expense_split_settle',
     title: 'Mark a split as settled',
     description:
       'Marks one debtor share of an expense as settled (the person paid it back in cash), or reopens it with settled false; the expense itself stays unchanged. Use it for a single share; to settle several shares between two members use settlement_preview then settlement_commit, to settle the whole net debt use cash_payment_record. Only the debtor or the payer of that expense may call it (otherwise not_split_party). Settling is refused with 409 split_already_offset when the share is larger than what the debtor still owes net, and split_not_found when the split id does not belong to the expense. Settling notifies the other party; reopening does not. The answer holds the split.',
-    method: 'POST',
+    route: 'POST /expenses/{id}/splits/{splitId}/settle',
     input: z.strictObject({
       id: uuid.describe('Id of the expense the split belongs to, from expenses_list.'),
       splitId: uuid.describe(
@@ -243,25 +241,17 @@ export const financeTools = [
           'true marks the share as paid back; false reopens a share that was settled by mistake.',
         ),
     }),
-    path: (input) => ['expenses', input.id, 'splits', input.splitId, 'settle'],
-    body: (input) => ({ settled: input.settled }),
   }),
   defineTool({
     name: 'settlement_preview',
     title: 'Preview a settlement',
     description:
       'Computes, without changing anything, what settling the debt from fromMemberId to toMemberId would cover: netCents (net debt), settleableCents, remainingCents and the affected splits. Call it before settlement_commit (pass the result as expected) or cash_payment_record (use netCents as expectedNetCents). For a quick overview of what others owe the caller use balances_get instead. The caller must be one of the two members (otherwise not_party_to_debt); both must be active in the flat (member_not_in_wg).',
-    method: 'GET',
+    route: 'GET /expenses/settle-batch',
     input: z.strictObject({
       fromMemberId: uuid.describe('Member who owes the money and pays, from members_list.'),
       toMemberId: uuid.describe('Member who is owed the money and receives it, from members_list.'),
       currency: currency.describe('Currency of the debt to preview.'),
-    }),
-    path: () => ['expenses', 'settle-batch'],
-    query: (input) => ({
-      fromMemberId: input.fromMemberId,
-      toMemberId: input.toMemberId,
-      currency: input.currency,
     }),
   }),
   defineTool({
@@ -269,7 +259,7 @@ export const financeTools = [
     title: 'Commit a settlement',
     description:
       'Marks the open splits listed by a settlement_preview as settled in one step, for the debt from fromMemberId to toMemberId. Run settlement_preview first and pass its result unchanged as expected; if the debts changed in between, the call fails with 409 settlement_changed, then preview again. Use it to settle several shares at once; for one share use expense_split_settle, to record a cash payment over the whole net debt use cash_payment_record. The caller must be one of the two members (otherwise not_party_to_debt). Moves no money. Notifies the other member and writes an audit entry.',
-    method: 'POST',
+    route: 'POST /expenses/settle-batch',
     input: z.strictObject({
       fromMemberId: uuid.describe(
         'Member who owes the money and pays; same value as in the preview.',
@@ -282,7 +272,6 @@ export const financeTools = [
         ),
       expected: settlementPreview,
     }),
-    path: () => ['expenses', 'settle-batch'],
     body: ({ expected, ...rest }) => ({
       ...rest,
       // The app rejects unknown keys: keep only what it checks.
@@ -303,7 +292,7 @@ export const financeTools = [
     title: 'Record a cash payment',
     description:
       'Records a cash payment that already happened over the whole current net debt from fromMemberId to toMemberId; ManaWG moves no money. Use it once the debt was handed over; to mark only selected shares use settlement_commit or expense_split_settle, to take a wrong entry back use cash_payment_void. The caller must be one of the two members (otherwise not_party_to_debt), both active in the flat (member_not_in_wg). expectedNetCents guards against a changed debt: 409 settlement_changed means run settlement_preview again. Notifies the other member and writes an audit entry.',
-    method: 'POST',
+    route: 'POST /payments/manual',
     input: z.strictObject({
       fromMemberId: uuid.describe(
         'Member who paid the cash and owed the money, from members_list.',
@@ -319,45 +308,40 @@ export const financeTools = [
           'netCents from settlement_preview for the same members and currency: the net debt in cents you expect to settle.',
         ),
     }),
-    path: () => ['payments', 'manual'],
-    body: (input) => input,
   }),
   defineTool({
     name: 'cash_payment_void',
     title: 'Void a cash payment',
     description:
       'Voids a recorded cash payment so the debt is open again afterwards. Use it when a payment was entered by mistake; to correct one, void it and record it again with cash_payment_record. To remove an expense use expense_delete instead. Only one of the two members of the payment may void it (otherwise not_party_to_debt); payment_not_found when it does not exist, 409 payment_voided when it was already voided. Notifies the other member and writes an audit entry.',
-    method: 'DELETE',
+    route: 'DELETE /payments/manual/{id}',
     gate: 'destructive',
     input: z.strictObject({
       id: uuid.describe('Id of the payment to void, from the payments list of expenses_list.'),
     }),
-    path: (input) => ['payments', 'manual', input.id],
   }),
   defineTool({
     name: 'balances_get',
     title: 'Read open balances',
     description:
       'Lists what other members currently owe the caller (creditor view), one entry per debtor and currency with debtor_id, debtor_name, amount_cents (cents), currency and oldest_age_days. Read only. Use it to find who to remind with reminder_send; the result is empty when nobody owes the caller. It does not show what the caller owes or debts between other members (use dashboard_get), and gives no settlement detail (use settlement_preview).',
-    method: 'GET',
+    route: 'GET /reminders/balances',
     input: z.strictObject({}),
-    path: () => ['reminders', 'balances'],
   }),
   defineTool({
     name: 'reminders_list',
     title: 'Read the reminder history',
     description:
       'Lists the payment reminders sent in the flat in the last 30 days, newest first, at most 50, each with channel, message, amountCents, currency, oldestDebtAgeDays and sentAt. Read only. Use it to check whether a reminder went out recently before calling reminder_send (which has a 48 h cooldown per debtor); for who owes the caller money use balances_get.',
-    method: 'GET',
+    route: 'GET /reminders',
     input: z.strictObject({}),
-    path: () => ['reminders'],
   }),
   defineTool({
     name: 'reminder_send',
     title: 'Send a payment reminder',
     description:
       'Sends one flatmate a payment reminder for an open debt to the creditor and stores it in the reminder history. It contacts a person, so only on an explicit request; check balances_get for the debt and reminders_list for earlier reminders first. Only the creditor or an admin may send (otherwise not_creditor). Fails with no_open_debt when the debtor owes nothing in that currency, debtor_opted_out when the debtor turned reminders off, reminder_cooldown within 48 h of the previous reminder for the same pair, and reminder_rate_limited when the caller sends too many. The message text is generated by ManaWG. A push that could not be delivered falls back to an email to the debtor; inapp does not.',
-    method: 'POST',
+    route: 'POST /reminders',
     gate: 'destructive',
     input: z.strictObject({
       debtorMemberId: uuid.describe(
@@ -375,7 +359,5 @@ export const financeTools = [
         'Currency of the debt to remind about, matching the currency in balances_get.',
       ),
     }),
-    path: () => ['reminders'],
-    body: (input) => input,
   }),
 ];

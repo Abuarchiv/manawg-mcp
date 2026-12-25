@@ -4,10 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { createSessionController, type SessionController } from '../src/auth.js';
+import { bearerCredentials, createManaWgClient, sessionCredentials } from '../src/app/client.js';
+import { ManaWgError } from '../src/app/errors.js';
+import { createSessionController, type SessionController } from '../src/auth/session.js';
 import type { AppConfig } from '../src/config.js';
-import { ManaWgError } from '../src/errors.js';
-import { bearerCredentials, createManaWgClient, sessionCredentials } from '../src/manawg-client.js';
 import { useCleanup } from './helpers/app.js';
 
 const validConfig: Pick<AppConfig, 'baseUrl' | 'origin' | 'timeoutMs' | 'defaultWgCode'> = {

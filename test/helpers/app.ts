@@ -7,14 +7,10 @@ import { join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { afterEach } from 'vitest';
-import { createSessionController } from '../../src/auth.js';
+import { bearerCredentials, createManaWgClient, sessionCredentials } from '../../src/app/client.js';
+import { createSessionController } from '../../src/auth/session.js';
 import type { AppConfig, SupabaseAuthConfig } from '../../src/config.js';
-import {
-  bearerCredentials,
-  createManaWgClient,
-  sessionCredentials,
-} from '../../src/manawg-client.js';
-import { buildServer } from '../../src/server.js';
+import { buildServer } from '../../src/server/build.js';
 
 export const MEMBER_A = '00000000-0000-4000-8000-00000000000a';
 export const MEMBER_B = '00000000-0000-4000-8000-00000000000b';

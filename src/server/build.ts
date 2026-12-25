@@ -1,16 +1,16 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import type { ManaWgClient } from './manawg-client.js';
-import { PROMPT_DEFS } from './prompts.js';
+import type { ManaWgClient } from '../app/client.js';
+import { selectTools, TOOL_DEFS } from '../tools/index.js';
+import { type ToolsetName, toolsetEnabled } from '../tools/toolsets.js';
+import { serverVersion } from '../version.js';
+import { PROMPT_DEFS, registerPrompt } from './prompts.js';
 import {
+  RESOURCE_DEFS,
+  RESOURCE_TEMPLATE_DEFS,
   registerEntityResource,
-  registerPrompt,
   registerResource,
-  registerTool,
-} from './register.js';
-import { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } from './resources.js';
-import { selectTools, TOOL_DEFS } from './tools/registry.js';
-import { type ToolsetName, toolsetEnabled } from './toolsets.js';
-import { serverVersion } from './version.js';
+} from './resources.js';
+import { registerTool } from './tools.js';
 
 type ServerOptions = {
   allowDestructive?: boolean;
