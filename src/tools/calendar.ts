@@ -14,7 +14,7 @@ const when = z.union([isoDate, isoDateTime]).refine(yearInRange, yearMessage);
 const eventTitle = z.string().trim().min(1).max(200);
 const eventDescription = z.string().trim().max(2000);
 const eventLocation = z.string().trim().max(200);
-const eventRecurrence = z.string().trim().max(200);
+const eventRecurrence = z.string().trim().max(40_000);
 
 /** The app parses a bare date as midnight UTC, which would drop events later that day. */
 function endOfBareDate(value: string): string {
@@ -22,26 +22,26 @@ function endOfBareDate(value: string): string {
 }
 
 const occurrenceStartsAt = dateTime.describe(
-  'Start of the occurrence, ISO 8601 with offset, exactly as the series produces it: the event startsAt moved to that date by its recurrence rule, same Berlin time of day. For an all-day event send the date at T00:00:00Z. A date the series does not produce gives 404 occurrence_not_found.',
+  "Start of that date as the series produces it, from the event's startsAt and rule: same Berlin time, or T00:00:00Z if all-day.",
 );
 
 export const calendarTools = [
   defineTool({
     name: 'event_list',
-    title: 'Read calendar events',
+    title: 'List events',
     description:
-      'List the flat calendar events, optionally inside a time window, ordered by start. Use it to see what is planned or to find an event id; use event_get when you already have the id, and calendar_feed_get for the feed URL that adds the calendar to a calendar app. A recurring event comes back once with its recurrence rule, not expanded into single dates. Send from and to together to limit the window; without them all events are returned. More than 1000 matches fail with 503 events_window_too_large, so narrow the window. Each event has id, title, description, startsAt, endsAt, allDay, location, recurrence, createdByMemberId and updatedAt.',
+      "List the flat's calendar events by start; a repeating event appears once with its rule, not as single dates. Use it to see what is planned or find an event id; event_get reads one known event. Send from and to together to limit the window; with more than 1000 matches it fails, so narrow the window.",
     route: 'GET /events',
     input: z
       .strictObject({
         from: when
           .optional()
-          .describe('Window start: a date (2026-12-01) or an ISO 8601 datetime with offset.'),
+          .describe(
+            'Window start as a date or datetime with offset; omit together with to for all events.',
+          ),
         to: when
           .optional()
-          .describe(
-            'Window end: a date or an ISO 8601 datetime with offset. A bare date covers that whole day (sent as 23:59:59.999 UTC).',
-          ),
+          .describe('Window end as a date (the whole day counts) or a datetime with offset.'),
       })
       .refine((input) => (input.from === undefined) === (input.to === undefined), {
         message: 'Send from and to together, or neither',
@@ -51,160 +51,147 @@ export const calendarTools = [
   }),
   defineTool({
     name: 'event_get',
-    title: 'Read a calendar event',
+    title: 'Get an event',
     description:
-      'Fetch one calendar event with all its fields, including updatedAt, the version token event_update takes as expectedUpdatedAt. Use it when you have an event id and want its current state, for example before editing; use event_list to browse or find events. An id that is not in this flat fails with 404 event_not_found.',
+      'Read one calendar event by id. Use it for the current state before changing it: pass its updatedAt as expectedUpdatedAt to event_update or event_occurrence_update, and keep its recurrence exclusions when rewriting the rule. To find an event or its id use event_list.',
     route: 'GET /events/{id}',
     input: z.strictObject({
-      id: uuid.describe('Id of the event, from event_list or event_create.'),
+      id: uuid.describe('Event id from event_list.'),
     }),
   }),
   defineTool({
     name: 'event_create',
-    title: 'Create a calendar event',
+    title: 'Create an event',
     description:
-      'Add a new event, one-off or repeating, to the flat calendar. Use it for something new; use event_update to change an existing event, and absence_create instead when a member is away. Not idempotent: calling it twice creates two events. The other flat members are notified about the new event, not the caller. An endsAt before startsAt fails with ends_before_start. Returns the created event with its id and a warning that is null unless the push delivery could not be confirmed.',
+      'Add a one-off or repeating event to the flat calendar. Use event_update to change an existing event, and absence_create when a flatmate is away. The other flatmates are notified. Calling it twice creates two events.',
     route: 'POST /events',
     input: z.strictObject({
-      title: eventTitle.describe(
-        'Short name of the event, shown in the calendar and the notification.',
-      ),
+      title: eventTitle.describe('Short name, shown in the calendar and the notification.'),
       startsAt: dateTime.describe(
-        'Start as ISO 8601 datetime with offset, for example 2026-12-05T19:00:00+01:00; the year must be 1900..2200. For an all-day event only the date counts: send the date at T00:00:00Z.',
+        'Start with offset, e.g. 2026-12-05T19:00:00+01:00; for an all-day event only the date counts.',
       ),
-      description: eventDescription.optional().describe('Optional longer details for the event.'),
+      description: eventDescription.optional().describe('Longer details; omit for none.'),
       endsAt: dateTime
         .nullable()
         .optional()
-        .describe(
-          'Optional end as ISO 8601 datetime with offset, not before startsAt. Omit or send null for an event without an end time.',
-        ),
-      allDay: z
-        .boolean()
-        .default(false)
-        .describe(
-          'true for an event that lasts the whole day (no clock time), false for one at a specific time. Defaults to false.',
-        ),
+        .describe('End with offset, not before startsAt; omit or null for none.'),
+      allDay: z.boolean().default(false).describe('True for a whole-day event without clock time.'),
       location: eventLocation
         .optional()
-        .describe('Optional place, for example "Kitchen" or an address.'),
+        .describe('Place, such as a room or an address; omit for none.'),
       recurrence: eventRecurrence
         .optional()
         .describe(
-          'Repeat rule, an RFC 5545 subset with parts separated by ";", for example "FREQ=WEEKLY;BYDAY=MO,TH;COUNT=10". FREQ=DAILY|WEEKLY|MONTHLY|YEARLY is required; optional INTERVAL 1..365, BYDAY (MO..SU), COUNT 1..366, UNTIL. Anything else fails with recurrence_invalid.',
+          'Repeat rule such as "FREQ=WEEKLY;BYDAY=MO,TH;COUNT=10": FREQ DAILY to YEARLY, optional INTERVAL 1..365, BYDAY (weekly only), COUNT 1..366, UNTIL; omit for a one-off.',
         ),
     }),
   }),
   defineTool({
     name: 'event_update',
-    title: 'Edit a calendar event',
+    title: 'Edit an event',
     description:
-      'Change fields of an existing event; fields you leave out stay unchanged, and description, location, recurrence and endsAt can be cleared by sending null. Use event_create for a new event and event_delete to remove one. Only the event creator or a flat admin may edit it, otherwise 403 not_owner. For a recurring event the change applies to the whole series; use event_occurrence_update or event_occurrence_cancel for a single date. When the start or allDay changes and the event is still upcoming (or repeating), the other members are notified that it moved. Pass expectedUpdatedAt to guard against concurrent edits: if someone changed the event since, you get 409 event_changed, so read it again with event_get and decide. An endsAt before startsAt fails with ends_before_start. Returns the updated event.',
+      'Change an event or a whole series; only the fields you send change. For one date of a series use event_occurrence_update. Creator or admin only. Flatmates are notified when the start or all-day setting of an upcoming or repeating event changes. Read event_get first and pass updatedAt as expectedUpdatedAt.',
     route: 'PATCH /events/{id}',
     input: z.strictObject({
-      id: uuid.describe('Id of the event to edit, from event_list or event_get.'),
-      title: eventTitle.optional().describe('New title.'),
+      id: uuid.describe('Event id from event_list.'),
+      title: eventTitle.optional().describe('New title; omit to keep it.'),
       description: eventDescription
         .nullable()
         .optional()
-        .describe('New details. null clears them; omit to keep the current text.'),
+        .describe('New details; null clears them, omit to keep them.'),
       startsAt: dateTime
         .optional()
-        .describe(
-          'New start as ISO 8601 datetime with offset, year 1900..2200. For an all-day event only the date counts.',
-        ),
+        .describe('New start with offset; for an all-day event only the date counts.'),
       endsAt: dateTime
         .nullable()
         .optional()
-        .describe(
-          'New end as ISO 8601 datetime with offset, not before the start. null removes the end time.',
-        ),
+        .describe('New end with offset, not before the start; null removes it, omit to keep it.'),
       allDay: z
         .boolean()
         .optional()
         .describe(
-          'true to make it an all-day event, false for a timed one. Switching a timed event to all-day without new dates keeps its Berlin dates.',
+          'Switches between all-day and timed; without new dates, switching to all-day keeps the Berlin dates.',
         ),
       location: eventLocation
         .nullable()
         .optional()
-        .describe('New place. null clears it; omit to keep it.'),
+        .describe('New place; null clears it, omit to keep it.'),
       recurrence: eventRecurrence
         .nullable()
         .optional()
-        .describe('New repeat rule (format as in event_create). null makes it a one-off event.'),
+        .describe(
+          'New rule as in event_create, null for a one-off; keep its EXDATE list of cancelled dates (when startsAt moves the series, send it with those times moved) or they come back.',
+        ),
       expectedUpdatedAt: isoDateTime
         .optional()
         .describe(
-          'The updatedAt value you last read from event_get or event_list. When set, the edit only applies if the event is unchanged since; otherwise 409 event_changed.',
+          'The updatedAt from event_get; the edit applies only if the event is unchanged since.',
         ),
     }),
   }),
   defineTool({
     name: 'event_delete',
-    title: 'Delete a calendar event',
+    title: 'Delete an event',
     description:
-      'Permanently delete a calendar event; there is no undo, so note the date and details first if they are still needed. For a recurring event the whole series is deleted; use event_occurrence_cancel to drop only one date. Use event_update instead to move or rename it. Only the event creator or a flat admin may delete it, otherwise 403 not_owner. When the event is still upcoming (or repeating), the other members are notified that it was cancelled. An unknown id fails with 404 event_not_found.',
+      'Delete an event, or a whole series, for good. To drop only one date use event_occurrence_cancel; to move or rename use event_update. Creator or admin only. There is no undo. Flatmates are notified when the event is upcoming or repeating.',
     route: 'DELETE /events/{id}',
     confirm: () => 'Delete this event, with all its occurrences if it repeats?',
     input: z.strictObject({
-      id: uuid.describe('Id of the event to delete, from event_list or event_get.'),
+      id: uuid.describe('Event id from event_list.'),
     }),
   }),
   defineTool({
     name: 'event_occurrence_update',
-    title: 'Move or edit one occurrence',
+    title: 'Edit one occurrence',
     description:
-      'Turn one date of a recurring event into its own one-off event with new details, such as another time or title; the series skips the original date and stays otherwise unchanged. To change the whole series use event_update, to drop one date use event_occurrence_cancel. Creator or admin only (403 not_owner). Members are notified when the date is ahead. Returns the series as event and the new one-off event as created.',
+      'Replace one date of a repeating event with a new one-off event; the rest of the series stays. Use event_update for the whole series, event_occurrence_cancel to drop a date. Creator or admin only. Fields you omit are not copied from the series. Flatmates are notified if an upcoming date gets a new start or all-day setting.',
     route: 'POST /events/{id}/occurrence',
     effect: 'update',
     body: ({ id: _id, ...input }) => ({ action: 'detach', ...input }),
     input: z.strictObject({
-      id: uuid.describe('Id of the recurring event, from event_list or event_get.'),
+      id: uuid.describe('Id of the repeating event, from event_list.'),
       occurrenceStartsAt,
       title: eventTitle.describe('Title of the new one-off event.'),
       startsAt: dateTime.describe(
-        'Start of the new one-off event as ISO 8601 datetime with offset, year 1900..2200. Send occurrenceStartsAt to keep the time.',
+        'New start with offset; repeat occurrenceStartsAt to keep the time.',
       ),
       endsAt: dateTime
         .nullable()
         .optional()
-        .describe('End of the new event, not before startsAt. Omit or null for none.'),
-      allDay: z.boolean().optional().describe('true for an all-day event. Defaults to false.'),
+        .describe('End of the new event, not before startsAt; omit or null for none.'),
+      allDay: z.boolean().optional().describe('True for a whole-day event; omitted means timed.'),
       location: eventLocation
         .nullable()
         .optional()
-        .describe('Place of the new event. Omit or null for none.'),
+        .describe('Place of the new event; omit or null for none.'),
       description: eventDescription
         .nullable()
         .optional()
-        .describe('Details of the new event. Omit or null for none.'),
+        .describe('Details of the new event; omit or null for none.'),
       expectedUpdatedAt: isoDateTime
         .optional()
-        .describe(
-          'The updatedAt you last read from event_get. The change only applies if the series is unchanged since; otherwise 409 event_changed.',
-        ),
+        .describe('The updatedAt from event_get; applies only if the series is unchanged since.'),
     }),
   }),
   defineTool({
     name: 'event_occurrence_cancel',
     title: 'Cancel one occurrence',
     description:
-      'Skip one date of a recurring event for good; the rest of the series stays. There is no undo. To delete the whole series use event_delete, to move one date use event_occurrence_update. Creator or admin only (403 not_owner). Members are notified when the date is ahead. Returns the updated series as event.',
+      'Skip one date of a repeating event for good; the rest of the series stays. To delete the whole series use event_delete, to move one date use event_occurrence_update. Creator or admin only. There is no undo. Flatmates are notified when the date is ahead.',
     route: 'POST /events/{id}/occurrence',
     effect: 'delete',
     body: (input) => ({ action: 'cancel', occurrenceStartsAt: input.occurrenceStartsAt }),
     confirm: () => 'Cancel this one occurrence of the event?',
     input: z.strictObject({
-      id: uuid.describe('Id of the recurring event, from event_list or event_get.'),
+      id: uuid.describe('Id of the repeating event, from event_list.'),
       occurrenceStartsAt,
     }),
   }),
   defineTool({
     name: 'absence_list',
-    title: 'Read absences',
+    title: 'List absences',
     description:
-      'List the absences of flat members that are running or still ahead (an absence stays listed until its end date has passed, counted in Berlin time), ordered by start. Use it to see who is away; use event_list for flat calendar events, absence_create to record a new absence and absence_delete to remove one. Each entry has id, memberId, memberName, startDate, endDate (ISO 8601) and reason (text or null); the id is what absence_delete needs.',
+      'List the current and upcoming absences of flatmates, by start date. Use it to see who is away or to get the id for absence_delete; use event_list for calendar events.',
     route: 'GET /absences',
     input: z.strictObject({}),
   }),
@@ -212,17 +199,15 @@ export const calendarTools = [
     name: 'absence_create',
     title: 'Record an absence',
     description:
-      'Record that a flat member is away for a date range, for example a holiday. Use it for a person being away; use event_create for a calendar entry that concerns the whole flat. Members can record their own absence; recording one for another member needs a flat admin, otherwise 403 not_owner. The memberId must belong to an active member of this flat. An endDate before startDate fails with date_range_invalid. An absence that overlaps another absence of the same member (by Berlin calendar day) fails with 409 absence_overlaps_existing. Returns the created absence with its id.',
+      'Record that a flatmate is away for a range of days; chore rotation passes over them and their chore reminders pause. Use event_create for events. Recording for someone else is admin only. Ranges of one flatmate must not overlap, so check absence_list first.',
     route: 'POST /absences',
     input: z.strictObject({
-      memberId: uuid.describe(
-        'Id of the absent member, from member_list or flat_get. Use your own member id unless you are a flat admin.',
-      ),
+      memberId: uuid.describe("The absent flatmate's member id from flat_get."),
       startDate: dateTime.describe(
-        'First day of the absence as ISO 8601 datetime with offset, for example 2026-12-24T00:00:00+01:00. Only the Berlin calendar day counts.',
+        'First day as a datetime with offset; only the Berlin calendar day counts.',
       ),
       endDate: dateTime.describe(
-        'Last day of the absence, inclusive, as ISO 8601 datetime with offset, not before startDate. Only the Berlin calendar day counts.',
+        'Last day, inclusive, as a datetime with offset not before startDate; only the Berlin day counts.',
       ),
       reason: z
         .string()
@@ -230,42 +215,42 @@ export const calendarTools = [
         .max(120)
         .nullable()
         .optional()
-        .describe('Optional free-text reason, for example "Holiday". Omit or send null for none.'),
+        .describe('Short reason such as "Holiday"; omit or null for none.'),
     }),
   }),
   defineTool({
     name: 'absence_delete',
     title: 'Delete an absence',
     description:
-      'Permanently remove one absence entry, for example when plans changed. There is no undo, but absence_create can record it again. Allowed for the absent member or a flat admin, otherwise 403 not_owner. An unknown id fails with 404 absence_not_found. Use absence_list to find the id.',
+      'Delete one absence, for example when plans changed. Only the absent flatmate or an admin may do it. There is no undo, but absence_create can record it again.',
     route: 'DELETE /absences/{id}',
     confirm: () => 'Delete this absence?',
     input: z.strictObject({
-      id: uuid.describe('Id of the absence to delete, from absence_list or absence_create.'),
+      id: uuid.describe('Absence id from absence_list.'),
     }),
   }),
   defineTool({
     name: 'calendar_feed_get',
-    title: 'Read the calendar subscription',
+    title: 'Get the calendar feed',
     description:
-      "Read the caller's own calendar feed subscription for the flat. Returns subscription { feedUrl, createdAt, updatedAt }, or subscription null when no feed is active; then call calendar_feed_create. Use it to give the user a URL to add to a calendar app; to list the events themselves use event_list. Read-only; any member may call it, and each member has their own feed. feedUrl contains a secret token that grants read access to the flat's events, so show it only to the user and never post it in chat, notes or logs.",
+      "Read the caller's own calendar feed, a URL that shows the flat's events in a calendar app; subscription null means none is active, so use calendar_feed_create. To read the events themselves use event_list. The URL contains a secret token: show it to the user only.",
     route: 'GET /calendar-subscription',
     input: z.strictObject({}),
   }),
   defineTool({
     name: 'calendar_feed_create',
-    title: 'Create the calendar subscription',
+    title: 'Create the calendar feed',
     description:
-      "Create the caller's own calendar feed for the flat, so a calendar app can subscribe to the flat's events. Use it when calendar_feed_get returns subscription null; to read an existing feed use calendar_feed_get, to replace a leaked URL call calendar_feed_revoke and then this tool. Safe to repeat: if a feed is already active it is returned unchanged; after calendar_feed_revoke it creates a fresh feed with a new URL. Any member may call it; it notifies nobody. Returns subscription { feedUrl, createdAt, updatedAt }. feedUrl contains a secret token that grants read access to the flat's events, so show it only to the user and never post it in chat, notes or logs.",
+      "Create the caller's own calendar feed URL for the flat's events; an active feed is returned unchanged. To replace a leaked URL, call calendar_feed_revoke first, then this. The URL contains a secret token: show it to the user only.",
     route: 'POST /calendar-subscription',
     idempotent: true,
     input: z.strictObject({}),
   }),
   defineTool({
     name: 'calendar_feed_revoke',
-    title: 'Revoke the calendar subscription',
+    title: 'Revoke the calendar feed',
     description:
-      "Switch off the caller's own calendar feed. The feed URL stops working at once and calendar apps subscribed to it stop updating; calendar_feed_create later makes a new feed with a different URL, the old URL never comes back. Use it when the user no longer wants the calendar synced; to replace a leaked URL call calendar_feed_create afterwards. Fails with 404 calendar_subscription_not_found when no feed is active. Affects only the caller's feed, not other members or the events; it notifies nobody. Returns revoked true.",
+      "Switch off the caller's own calendar feed: calendar apps using the URL stop updating, and the URL never works again. For a new URL call calendar_feed_create afterwards. Other flatmates' feeds and the events are not affected.",
     route: 'DELETE /calendar-subscription',
     confirm: () => 'Turn off the calendar feed? Calendars that use it stop updating.',
     input: z.strictObject({}),

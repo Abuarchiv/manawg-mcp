@@ -34,85 +34,85 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | Tool | What it does | Effect |
 | --- | --- | --- |
 | `flat_list` | List your flats | read |
-| `flat_get` | Flat overview | read |
-| `flat_summary` | Read the dashboard | read |
-| `activity_list` | Read the activity feed | read |
+| `flat_get` | Get flat and members | read |
+| `flat_summary` | Get flat dashboard | read |
+| `activity_list` | List recent activity | read |
 | `flat_export` | Export flat data | read |
-| `flat_create` | Create a new flat | create |
-| `flat_update` | Change flat settings (admin) | update |
+| `flat_create` | Create a flat | create |
+| `flat_update` | Rename flat (admin) | update |
 
 ### Members and invites (`members`)
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
 | `member_list` | List members | read |
-| `member_get` | Read a member and their open balances | read |
+| `member_get` | Get a member and open debts | read |
 | `member_update` | Move a member out or back in | update |
 | `invite_create` | Create an invite link | create |
 | `invite_list` | List active invite links | read |
 | `invite_revoke` | Revoke an invite link | delete † |
 | `invite_email` | Email an invite link | create † |
-| `notification_settings_get` | Read notification settings | read |
+| `notification_settings_get` | Get notification settings | read |
 | `notification_settings_update` | Change notification settings | update |
 
 ### Money (`money`)
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `expense_list` | Read expenses and payments | read |
+| `expense_list` | List expenses and payments | read |
 | `expense_create` | Create an expense | create |
 | `expense_update` | Edit an expense | update |
 | `expense_delete` | Delete an expense | delete † |
-| `expense_split_update` | Mark a split as settled | update |
+| `expense_split_update` | Settle or reopen a split | update |
 | `settlement_preview` | Preview a settlement | read |
-| `settlement_commit` | Commit a settlement | update |
+| `settlement_commit` | Settle listed splits | update |
 | `payment_record` | Record a cash payment | create |
 | `payment_void` | Void a cash payment | delete † |
-| `balance_list` | Read open balances | read |
-| `reminder_list` | Read the reminder history | read |
+| `balance_list` | List debts owed to the caller | read |
+| `reminder_list` | List sent reminders | read |
 | `reminder_send` | Send a payment reminder | create † |
 | `import_preview` | Preview an import | read |
 | `import_commit` | Commit an import | create |
-| `import_list` | List imports that can be undone | read |
+| `import_list` | List undoable imports | read |
 | `import_undo` | Undo an import | delete † |
 
 ### Recurring costs (`recurring`)
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `recurring_list` | Read fixed costs | read |
-| `recurring_get` | Read one fixed cost | read |
+| `recurring_list` | List fixed costs | read |
+| `recurring_get` | Get a fixed cost | read |
 | `recurring_create` | Create a fixed cost | create |
 | `recurring_update` | Edit or pause a fixed cost | update |
-| `recurring_advance` | Advance a fixed cost now | update |
+| `recurring_advance` | Advance a fixed cost | update |
 | `recurring_delete` | Delete a fixed cost | delete † |
 
 ### Shopping list (`shopping`)
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `shopping_list` | Read the shopping list | read |
+| `shopping_list` | List shopping items | read |
 | `shopping_add` | Add a shopping item | create |
 | `shopping_update` | Tick off or edit a shopping item | update |
-| `shopping_delete` | Remove a shopping item | delete † |
-| `shopping_clear_bought` | Clear bought items (admin) | delete † |
+| `shopping_delete` | Delete a shopping item | delete † |
+| `shopping_clear_bought` | Delete all bought items (admin) | delete † |
 
 ### Supplies (`supplies`)
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `supply_list` | Read supplies | read |
+| `supply_list` | List supplies | read |
 | `supply_add` | Add a supply item | create |
-| `supply_update` | Edit a supply item | update |
-| `supply_consume` | Use up stock | create |
+| `supply_update` | Update a supply item | update |
+| `supply_consume` | Use up supplies | create |
 | `supply_delete` | Delete a supply item | delete † |
 
 ### Chores (`chores`)
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `chore_list` | Read the cleaning rota | read |
-| `chore_get` | Read one chore | read |
+| `chore_list` | List chores | read |
+| `chore_get` | Get a chore | read |
 | `chore_create` | Create a chore | create |
 | `chore_update` | Edit a chore | update |
 | `chore_complete` | Complete a chore | update |
@@ -124,8 +124,8 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `post_list` | Read the noticeboard | read |
-| `post_comment_list` | Read the comments on a post | read |
+| `post_list` | List posts | read |
+| `post_comment_list` | List comments on a post | read |
 | `post_create` | Write a post | create |
 | `post_update` | Edit a post | update |
 | `post_delete` | Delete a post | delete † |
@@ -138,7 +138,7 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `chat_list` | Read the chat | read |
+| `chat_list` | List chat messages | read |
 | `chat_send` | Send a chat message | create |
 | `chat_edit` | Edit a chat message | update |
 | `chat_react` | Add a chat reaction | update |
@@ -151,19 +151,19 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 
 | Tool | What it does | Effect |
 | --- | --- | --- |
-| `event_list` | Read calendar events | read |
-| `event_get` | Read a calendar event | read |
-| `event_create` | Create a calendar event | create |
-| `event_update` | Edit a calendar event | update |
-| `event_delete` | Delete a calendar event | delete † |
-| `event_occurrence_update` | Move or edit one occurrence | update |
+| `event_list` | List events | read |
+| `event_get` | Get an event | read |
+| `event_create` | Create an event | create |
+| `event_update` | Edit an event | update |
+| `event_delete` | Delete an event | delete † |
+| `event_occurrence_update` | Edit one occurrence | update |
 | `event_occurrence_cancel` | Cancel one occurrence | delete † |
-| `absence_list` | Read absences | read |
+| `absence_list` | List absences | read |
 | `absence_create` | Record an absence | create |
 | `absence_delete` | Delete an absence | delete † |
-| `calendar_feed_get` | Read the calendar subscription | read |
-| `calendar_feed_create` | Create the calendar subscription | create |
-| `calendar_feed_revoke` | Revoke the calendar subscription | delete † |
+| `calendar_feed_get` | Get the calendar feed | read |
+| `calendar_feed_create` | Create the calendar feed | create |
+| `calendar_feed_revoke` | Revoke the calendar feed | delete † |
 
 <!-- End of generated tools. -->
 

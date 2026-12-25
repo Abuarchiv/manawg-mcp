@@ -14,9 +14,9 @@ const editFields = ['name', 'quantityDelta', 'quantity', 'threshold', 'unit', 'c
 export const supplyTools = [
   defineTool({
     name: 'supply_list',
-    title: 'Read supplies',
+    title: 'List supplies',
     description:
-      'Lists all household supply items (toilet paper, detergent and similar) of the flat with quantity, unit, threshold, category and decrementCount30d (times the stock was reduced in the last 30 days). An item is low on stock when quantity <= threshold. Read-only. Call it first to get the item ids that supply_update, supply_consume and supply_delete need, and to check for an existing item before supply_add. Not for the shopping list; use shopping_list for that.',
+      "List the flat's tracked household stock, such as toilet paper or detergent; an item is low when quantity <= threshold. Use it for item ids and before supply_add to avoid a duplicate. For what is to be bought, use shopping_list.",
     route: 'GET /inventory',
     input: z.strictObject({}),
   }),
@@ -24,38 +24,28 @@ export const supplyTools = [
     name: 'supply_add',
     title: 'Add a supply item',
     description:
-      'Creates a new supply item in the flat. Use it only for a product that is not tracked yet; to change stock of an existing item use supply_consume or supply_update. Item names are unique per flat, ignoring case and surrounding spaces; a taken name fails with 409 inventory_item_duplicate. If the starting quantity is already <= threshold (which the defaults give), the item is put on the shopping list automatically. Returns the created item.',
+      'Start tracking a new household product. For a product already tracked, use supply_update or supply_consume; names are unique per flat, ignoring case. If quantity is at or below threshold, as with the defaults, the item also goes onto the shopping list. Nobody is notified.',
     route: 'POST /inventory',
     input: z.strictObject({
-      name: itemName.describe(
-        'Display name of the product, for example "Toilet paper". Must be new in the flat.',
-      ),
-      quantity: stock.default(0).describe('Current stock in the chosen unit. Defaults to 0.'),
-      unit: units
-        .default('piece')
-        .describe('Unit of measure for quantity and threshold. Defaults to piece.'),
+      name: itemName.describe('Product name, for example "Toilet paper".'),
+      quantity: stock.default(0).describe('Stock on hand, counted in unit.'),
+      unit: units.default('piece').describe('Unit in which quantity and threshold are counted.'),
       threshold: stock
         .default(1)
-        .describe(
-          'Low-stock limit in the chosen unit: at or below this quantity the item counts as low and goes on the shopping list. Defaults to 1.',
-        ),
-      category: categories
-        .default('other')
-        .describe('Category used to group the item. Defaults to other.'),
+        .describe('Stock level, in unit, at or below which the item counts as low.'),
+      category: categories.default('other').describe('Group the item is listed under.'),
     }),
   }),
   defineTool({
     name: 'supply_update',
-    title: 'Edit a supply item',
+    title: 'Update a supply item',
     description:
-      'Edits one supply item: rename it, change unit, category or threshold, or change its stock. For stock use quantityDelta to add or subtract (restock or relative change, no version check) or quantity to set an absolute value after a stocktake; the absolute form requires expectedQuantity and expectedUpdatedAt from a fresh supply_list and fails with 409 version_conflict if the item changed since, so read again and retry. To record that something was used up, prefer supply_consume. Send only the fields to change; an empty update fails with empty_update. A rename to a name already in the flat fails with 409 inventory_item_duplicate. A change that moves the stock from above to at or below threshold puts the item on the shopping list. Returns the updated item; unknown ids give 404 item_not_found.',
+      'Restock, recount or edit a supply item; for everyday use of whole units, use supply_consume, which also alerts flatmates when stock runs low. quantityDelta adds or subtracts; quantity sets a counted total and needs expectedQuantity and expectedUpdatedAt from supply_list. Falling to the threshold adds it to the shopping list without an alert.',
     route: 'PATCH /inventory/{id}',
     input: z
       .strictObject({
-        id: uuid.describe('Id of the supply item to edit, from supply_list.'),
-        name: itemName
-          .optional()
-          .describe('New display name. Must not match another item in the flat.'),
+        id: uuid.describe('Item id from supply_list.'),
+        name: itemName.optional().describe('New name, not used by another item; omit to keep it.'),
         quantityDelta: z
           .number()
           .multipleOf(0.01)
@@ -63,30 +53,22 @@ export const supplyTools = [
           .max(MAX_STOCK)
           .optional()
           .describe(
-            'Relative stock change in the item unit: positive to restock, negative to use. Result is clamped to 0..9999. Do not combine with quantity.',
+            'Change in the item unit, positive to restock; the result stays within 0 to 9999; not together with quantity.',
           ),
         quantity: stock
           .optional()
-          .describe(
-            'Absolute stock to set in the item unit (stocktake correction). Requires expectedQuantity and expectedUpdatedAt. Do not combine with quantityDelta.',
-          ),
+          .describe('Counted total in the item unit; not together with quantityDelta.'),
         expectedQuantity: stock
           .optional()
-          .describe(
-            'Quantity of the item as last read from supply_list. Required when quantity is set; a mismatch gives 409 version_conflict.',
-          ),
+          .describe("The item's quantity from supply_list, needed with quantity."),
         expectedUpdatedAt: isoDateTime
           .optional()
           .describe(
-            'updatedAt of the item as last read from supply_list, ISO 8601 with offset. Required when quantity is set; a mismatch gives 409 version_conflict.',
+            "The item's updatedAt from supply_list, needed with quantity; a change since then rejects the update.",
           ),
-        threshold: stock
-          .optional()
-          .describe(
-            'New low-stock threshold in the item unit; stock at or below it counts as low.',
-          ),
-        unit: units.optional().describe('New unit of measure for quantity and threshold.'),
-        category: categories.optional().describe('New category used to group the item.'),
+        threshold: stock.optional().describe('New low level in the item unit; omit to keep it.'),
+        unit: units.optional().describe('New unit; the stored numbers are not converted.'),
+        category: categories.optional().describe('New group; omit to keep it.'),
       })
       .refine((input) => editFields.some((field) => input[field] !== undefined), {
         message: 'Send at least one field to change',
@@ -104,31 +86,29 @@ export const supplyTools = [
   }),
   defineTool({
     name: 'supply_consume',
-    title: 'Use up stock',
+    title: 'Use up supplies',
     description:
-      'Records that stock of one item was used up by lowering its quantity; use it for everyday use (someone took a roll) instead of supply_update. Stock never goes below 0. When this use takes the item from above threshold to at or below it, the item is added to the shopping list and the other flat members get a low-stock notification (not the caller). Returns the item, clamped (true when the change was limited at 0), autoPushedShoppingItemId (shopping item created, or null) and a notification warning. Concurrent uses are applied one after another; a rare race gives 409 version_conflict, then retry. Unknown ids give 404 item_not_found. To restock or correct stock use supply_update.',
+      'Record that whole units of a supply item were used up; stock stops at 0. To restock, recount or use a fraction, use supply_update. When this use makes the item low, it goes onto the shopping list and other flatmates are notified according to their settings. To correct a mistake, add the units back with supply_update.',
     route: 'POST /inventory/{id}/consume',
     input: z.strictObject({
-      id: uuid.describe('Id of the supply item that was used, from supply_list.'),
+      id: uuid.describe('Item id from supply_list.'),
       delta: z
         .number()
         .int()
         .min(-100)
         .max(-1)
-        .describe(
-          'Whole units used, as a negative number in the item unit (for example -1 when one piece or roll was taken).',
-        ),
+        .describe('Units used in the item unit, as a negative number such as -1.'),
     }),
   }),
   defineTool({
     name: 'supply_delete',
     title: 'Delete a supply item',
     description:
-      'Permanently deletes one supply item together with its usage history; this cannot be undone. Use it only when the product is no longer kept in the flat. To lower stock use supply_consume, and to rename or correct the item use supply_update. Any flat member may delete. Does not touch shopping list entries already created from the item. Unknown ids give 404 item_not_found.',
+      'Delete a supply item and its usage history for good, for a product the flat no longer tracks. To record use, call supply_consume; to rename or correct it, supply_update. Any flatmate may do it. Entries already on the shopping list stay.',
     route: 'DELETE /inventory/{id}',
     confirm: () => 'Delete this supply item?',
     input: z.strictObject({
-      id: uuid.describe('Id of the supply item to delete, from supply_list.'),
+      id: uuid.describe('Item id from supply_list.'),
     }),
   }),
 ];

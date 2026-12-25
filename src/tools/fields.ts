@@ -17,7 +17,7 @@ export const isoDate = formatted(z.iso.date(), 'date');
 export const uuid = formatted(z.uuid(), 'uuid');
 export const splitSchema = z.strictObject({
   debtorMemberId: uuid.describe(
-    'Member who owes this share, from member_list. The payer may appear here to cover their own share.',
+    'Member who owes this share, from flat_get. The payer may appear here to cover their own share.',
   ),
   amountCents: z
     .number()
@@ -31,7 +31,7 @@ export const splitList = z.array(splitSchema).min(1).max(50);
 /** One debtor and their weight in a split by shares; the cents are computed from the weights. */
 export const shareSchema = z.strictObject({
   debtorMemberId: uuid.describe(
-    'Member who takes part in the split, from member_list. The payer may appear here to cover their own share.',
+    'Member who takes part in the split, from flat_get. The payer may appear here to cover their own share.',
   ),
   shares: z
     .number()
