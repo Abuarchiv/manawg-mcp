@@ -41,7 +41,9 @@ export type HttpHandler = {
   close: () => Promise<void>;
 };
 
-const CORS_ALLOW_METHODS = 'GET, POST, DELETE, OPTIONS';
+const CORS_ALLOW_METHODS = 'POST, OPTIONS';
+/** The server sends no change notifications, so a listen stream only holds a connection open. */
+const MAX_SUBSCRIPTIONS = 16;
 
 function json(status: number, payload: unknown, headers: HeadersInit = {}): Response {
   return new Response(JSON.stringify(payload), {
@@ -74,7 +76,7 @@ function withCors(response: Response, request: Request, auth: HttpAuth): Respons
   if (origin) {
     headers.set('access-control-allow-origin', origin);
   }
-  headers.set('access-control-expose-headers', 'www-authenticate, mcp-session-id');
+  headers.set('access-control-expose-headers', 'www-authenticate');
   headers.append('vary', 'origin');
   return new Response(response.body, {
     status: response.status,
@@ -87,6 +89,7 @@ export function createHttpHandler(options: HttpHandlerOptions): HttpHandler {
   const handler = createMcpHandler(options.createServer, {
     legacy: 'stateless',
     onerror: options.onServerError,
+    maxSubscriptions: MAX_SUBSCRIPTIONS,
   });
   const { auth } = options;
   const health = {
@@ -109,13 +112,16 @@ export function createHttpHandler(options: HttpHandlerOptions): HttpHandler {
   let ready = true;
 
   async function serveMcp(request: Request): Promise<Response> {
-    if (options.localOnly) {
-      const rejected =
-        hostHeaderValidationResponse(request, localhostAllowedHostnames()) ??
-        originValidationResponse(request, localhostAllowedOrigins());
-      if (rejected) {
-        return rejected;
-      }
+    // Without CORS no browser page may call; with it, `withCors` decides which origins read the
+    // answer. The keyless local mode also pins Host, against DNS rebinding.
+    const rejected = options.localOnly
+      ? (hostHeaderValidationResponse(request, localhostAllowedHostnames()) ??
+        originValidationResponse(request, localhostAllowedOrigins()))
+      : options.cors
+        ? undefined
+        : originValidationResponse(request, [new URL(request.url).hostname]);
+    if (rejected) {
+      return rejected;
     }
     if (request.method === 'OPTIONS') {
       return preflightResponse(request, CORS_ALLOW_METHODS);

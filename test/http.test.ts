@@ -115,7 +115,12 @@ it('serves initialize and tools/list over http', async () => {
 
   const init = await rpc(running, INITIALIZE);
   expect(init.status).toBe(200);
-  expect(init.payload).toMatchObject({ jsonrpc: '2.0', id: 1 });
+  // The lists are fixed for the life of the process: nothing for subscriptions/listen to hold.
+  expect(init.payload).toMatchObject({
+    jsonrpc: '2.0',
+    id: 1,
+    result: { capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } } },
+  });
 
   const tools = await rpc(running, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   expect(tools.status).toBe(200);
@@ -324,6 +329,19 @@ it('keeps the Origin check on a loopback bind when CORS is on and no key is set'
 
   const rebound = await rawRequest(cors, { ...MCP_HEADERS, host: 'evil.example' });
   expect(rebound.status).toBe(403);
+});
+
+it('refuses a foreign Origin when CORS is off, whatever the auth', async () => {
+  const apiKey = 'deploy-secret-0123456789';
+  const running = await startHttp({ auth: { kind: 'api-key', apiKey } });
+  const call = (origin?: string) =>
+    rpc(running, INITIALIZE, {
+      headers: { authorization: `Bearer ${apiKey}`, ...(origin ? { origin } : {}) },
+    });
+
+  expect((await call('https://evil.example')).status).toBe(403);
+  expect((await call()).status).toBe(200);
+  expect((await call(new URL(running.url).origin)).status).toBe(200);
 });
 
 it('lets any origin call an endpoint that needs an API key when CORS is on', async () => {

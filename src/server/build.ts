@@ -80,6 +80,12 @@ export function buildServer(client: ManaWgClient, options: ServerOptions = {}): 
     {
       instructions: serverInstructions(new Set(tools.map((tool) => tool.name))),
       cacheHints: STATIC_LIST_CACHE,
+      // The lists never change while the process runs: no list_changed stream to listen for.
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+        prompts: { listChanged: false },
+      },
     },
   );
 

@@ -83,7 +83,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 | `MANAWG_HTTP_PORT` | no | Port for `http` (default `8080`) |
 | `MANAWG_HTTP_PATH` | no | MCP endpoint path for `http` (default `/mcp`) |
 | `MANAWG_HTTP_API_KEY` | no | Bearer token, minimum 16 characters. Required in session mode when HTTP binds beyond loopback; must not be set with `MANAWG_AUTH=oauth` |
-| `MANAWG_HTTP_CORS` | no | `1` lets browser clients call the endpoint (default off). With an API key or OAuth any origin may; keyless on loopback only `localhost`, `127.0.0.1` and `[::1]` origins |
+| `MANAWG_HTTP_CORS` | no | `1` lets browser clients call the endpoint (default off; then a request from a foreign `Origin` gets 403). With an API key or OAuth any origin may; keyless on loopback only `localhost`, `127.0.0.1` and `[::1]` origins |
 | `MANAWG_DRAIN_MS` | no | Milliseconds `/ready` reports `503` before shutdown (default 5000) |
 
 For stdio, only one sign-in mode has to be filled in by hand. For HTTP on a non-loopback host in
@@ -103,7 +103,7 @@ The server signs in one account and therefore:
 2. stores the session in `session.json` (mode `0600`) and refreshes it before it expires,
 3. serializes it into `sb-<project>-auth-token` cookies exactly the way `@supabase/ssr`
    expects (3180-byte chunks for long sessions),
-4. sends `Origin: <MANAWG_BASE_URL>` and, on writes, a fresh `Idempotency-Key` on every request,
+4. sends `Origin: <MANAWG_BASE_URL>` and, on every write, a fresh `Idempotency-Key` that its retries reuse,
 5. ingests `Set-Cookie` rotations the app returns and retries once on `401 auth_required`.
 
 ### OAuth mode

@@ -1,5 +1,5 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { errorMessage } from './app/errors.js';
+import { describeFailure, errorMessage } from './app/errors.js';
 import { type AppConfig, loadConfig } from './config.js';
 import { startHttpServer } from './http/node.js';
 import { httpHandlerOptions, serverFactory } from './runtime.js';
@@ -45,7 +45,10 @@ async function main() {
     await runHttp(config);
     return;
   }
-  serveStdio(serverFactory(config));
+  serveStdio(serverFactory(config), {
+    onerror: (error) => console.error(describeFailure('stdio', error)),
+    maxSubscriptions: 4,
+  });
   console.error('ManaWG MCP server ready transport=stdio');
 }
 

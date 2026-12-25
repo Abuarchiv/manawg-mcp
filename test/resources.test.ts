@@ -59,7 +59,7 @@ it('logs why a resource listing or read failed while answering the client withou
 it('names the reason when a resource id is not a UUID', async () => {
   const h = await harness();
 
-  await expect(h.client.readResource({ uri: 'manawg://current/chore/not-a-uuid' })).rejects.toThrow(
-    'ManaWG request failed: id_invalid',
-  );
+  await expect(
+    h.client.readResource({ uri: 'manawg://current/chore/not-a-uuid' }),
+  ).rejects.toMatchObject({ code: -32602, message: expect.stringContaining('id_invalid') });
 });

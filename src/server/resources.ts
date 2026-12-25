@@ -1,4 +1,10 @@
-import { type McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
+import {
+  type McpServer,
+  ProtocolError,
+  ProtocolErrorCode,
+  ResourceNotFoundError,
+  ResourceTemplate,
+} from '@modelcontextprotocol/server';
 import type { ManaWgClient, QueryParams, RequestScope, WgRequest } from '../app/client.js';
 import { describeError, describeFailure, ManaWgError, reportFailure } from '../app/errors.js';
 import { uuid } from '../tools/fields.js';
@@ -177,7 +183,12 @@ async function readJsonResource(
     const capped = capPayload(payload, limits);
     return { contents: [{ uri: uri.href, mimeType: JSON_MIME, text: JSON.stringify(capped) }] };
   } catch (error) {
-    throw new Error(reportFailure(`resources/read ${uri.href}`, error));
+    const message = reportFailure(`resources/read ${uri.href}`, error);
+    // A missing entity is a resource that does not exist, not a server fault.
+    if (error instanceof ManaWgError && error.status === 404) {
+      throw new ResourceNotFoundError(uri.href, message);
+    }
+    throw new Error(message);
   }
 }
 
@@ -256,7 +267,10 @@ export function registerEntityResource(
     (uri, variables, ctx) => {
       const id = uuid.safeParse(variables.id);
       if (!id.success) {
-        throw new Error(describeError(new ManaWgError('id_invalid', 400)));
+        throw new ProtocolError(
+          ProtocolErrorCode.InvalidParams,
+          describeError(new ManaWgError('id_invalid', 400)),
+        );
       }
       return readJsonResource(
         client,
