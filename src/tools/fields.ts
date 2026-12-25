@@ -1,11 +1,23 @@
 import { z } from 'zod';
-import { SHARE_WEIGHT_MAX, SHARE_WEIGHT_MIN } from '../split-shares.js';
+import { SHARE_WEIGHT_MAX, SHARE_WEIGHT_MIN } from './split-shares.js';
 
-export const isoDateTime = z.iso.datetime({ offset: true });
-export const uuid = z.uuid();
+/**
+ * A string that `check` validates, advertised in JSON Schema by its `format` alone: zod would emit
+ * its full regex as `pattern`, which costs every client tokens on each field.
+ */
+function formatted(check: z.ZodType, format: string) {
+  return z
+    .string()
+    .refine((value) => check.safeParse(value).success, `Invalid ${format}`)
+    .meta({ format });
+}
+
+export const isoDateTime = formatted(z.iso.datetime({ offset: true }), 'date-time');
+export const isoDate = formatted(z.iso.date(), 'date');
+export const uuid = formatted(z.uuid(), 'uuid');
 export const splitSchema = z.strictObject({
   debtorMemberId: uuid.describe(
-    'Member who owes this share, from members_list. The payer may appear here to cover their own share.',
+    'Member who owes this share, from flat_get. The payer may appear here to cover their own share.',
   ),
   amountCents: z
     .number()
@@ -19,7 +31,7 @@ export const splitList = z.array(splitSchema).min(1).max(50);
 /** One debtor and their weight in a split by shares; the cents are computed from the weights. */
 export const shareSchema = z.strictObject({
   debtorMemberId: uuid.describe(
-    'Member who takes part in the split, from members_list. The payer may appear here to cover their own share.',
+    'Member who takes part in the split, from flat_get. The payer may appear here to cover their own share.',
   ),
   shares: z
     .number()
@@ -46,6 +58,3 @@ export const expenseCategory = z.enum([
   'other',
 ]);
 export const imageUrl = z.string().trim().max(2048).optional();
-
-/** Request body of a tool whose `id` is a path segment: the rest of the input. */
-export const withoutId = <T extends { id: string }>({ id: _id, ...rest }: T): Omit<T, 'id'> => rest;

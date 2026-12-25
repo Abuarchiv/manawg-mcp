@@ -1,7 +1,7 @@
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { isToolsetName, TOOLSET_NAMES, type ToolsetName } from './toolsets.js';
+import { isToolsetName, TOOLSET_NAMES, type ToolsetName } from './tools/toolsets.js';
 
 /** Per-attempt timeout of an app request and of a Supabase token call. */
 export const DEFAULT_TIMEOUT_MS = 10_000;
@@ -16,6 +16,8 @@ export const SHARE_CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 export type SupabaseAuthConfig = {
   mode: 'session';
   url: string;
+  /** MANAWG_BASE_URL: an app from the app's Docker stack names its session cookie after it. */
+  appUrl: string;
   publishableKey: string;
   email?: string;
   password?: string;
@@ -74,6 +76,44 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+/** Private address ranges (RFC 1918, link-local, unique local) a plain-http upstream may use. */
+const PRIVATE_NETWORKS = new BlockList();
+for (const [network, prefix] of [
+  ['10.0.0.0', 8],
+  ['172.16.0.0', 12],
+  ['192.168.0.0', 16],
+  ['169.254.0.0', 16],
+] as const) {
+  PRIVATE_NETWORKS.addSubnet(network, prefix, 'ipv4');
+}
+PRIVATE_NETWORKS.addSubnet('fc00::', 7, 'ipv6');
+PRIVATE_NETWORKS.addSubnet('fe80::', 10, 'ipv6');
+
+/** Loopback, a single-label name such as a Docker service, or a private address. */
+function isLocalNetworkHost(host: string): boolean {
+  const bare = host.replace(/^\[|\]$/g, '');
+  const version = isIP(bare);
+  // Single-label names are Docker services; `.internal` is reserved for private networks
+  // (host.docker.internal), `.localhost` resolves to this machine.
+  if (
+    isLoopbackHost(bare) ||
+    (version === 0 && (!bare.includes('.') || /\.(internal|localhost)$/i.test(bare)))
+  ) {
+    return true;
+  }
+  return version !== 0 && PRIVATE_NETWORKS.check(bare, version === 4 ? 'ipv4' : 'ipv6');
+}
+
+/** An upstream URL: https, or plain http only inside this machine or a private network. */
+function upstreamUrl(env: NodeJS.ProcessEnv, name: string): string {
+  const url = absoluteHttpUrl(env, name);
+  const { protocol, hostname } = new URL(url);
+  if (protocol === 'http:' && !isLocalNetworkHost(hostname)) {
+    throw new Error(`${name} must use https unless it points at this machine or a private network`);
+  }
+  return url;
+}
+
 function absoluteHttpUrl(env: NodeJS.ProcessEnv, name: string): string {
   const value = required(env, name);
   let parsed: URL;
@@ -88,7 +128,7 @@ function absoluteHttpUrl(env: NodeJS.ProcessEnv, name: string): string {
   return parsed.href.replace(/\/+$/, '');
 }
 
-function loadSessionAuth(env: NodeJS.ProcessEnv, url: string): SupabaseAuthConfig {
+function loadSessionAuth(env: NodeJS.ProcessEnv, url: string, appUrl: string): SupabaseAuthConfig {
   const publishableKey = required(env, 'MANAWG_SUPABASE_PUBLISHABLE_KEY');
 
   const bootstrapRefreshToken = env.MANAWG_SUPABASE_REFRESH_TOKEN?.trim();
@@ -96,6 +136,7 @@ function loadSessionAuth(env: NodeJS.ProcessEnv, url: string): SupabaseAuthConfi
     return {
       mode: 'session',
       url,
+      appUrl,
       publishableKey,
       bootstrapRefreshToken,
       sessionCachePath: sessionCachePath(env),
@@ -112,6 +153,7 @@ function loadSessionAuth(env: NodeJS.ProcessEnv, url: string): SupabaseAuthConfi
   return {
     mode: 'session',
     url,
+    appUrl,
     publishableKey,
     email,
     password,
@@ -283,9 +325,9 @@ function httpTransport(env: NodeJS.ProcessEnv): HttpTransportConfig {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const baseUrl = absoluteHttpUrl(env, 'MANAWG_BASE_URL');
+  const baseUrl = upstreamUrl(env, 'MANAWG_BASE_URL');
   const origin = new URL(baseUrl).origin;
-  const supabaseUrl = absoluteHttpUrl(env, 'MANAWG_SUPABASE_URL');
+  const supabaseUrl = upstreamUrl(env, 'MANAWG_SUPABASE_URL');
   const transportName = transport(env);
   const http = httpTransport(env);
   const mode = authMode(env);
@@ -304,7 +346,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (transportName === 'http' && !http.apiKey && !isLoopbackHost(http.host)) {
       throw new Error('MANAWG_HTTP_API_KEY is required when MANAWG_HTTP_HOST is not loopback');
     }
-    auth = loadSessionAuth(env, supabaseUrl);
+    auth = loadSessionAuth(env, supabaseUrl, baseUrl);
   }
 
   return {

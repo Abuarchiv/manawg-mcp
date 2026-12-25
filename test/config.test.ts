@@ -1,9 +1,10 @@
-import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { expect, it } from 'vitest';
+import type { ManaWgClient } from '../src/app/client.js';
 import { loadConfig } from '../src/config.js';
-import type { ManaWgClient } from '../src/manawg-client.js';
-import { buildServer } from '../src/server.js';
-import { selectTools, TOOL_DEFS } from '../src/tools/registry.js';
+import { buildServer } from '../src/server/build.js';
+import { PROMPT_DEFS } from '../src/server/prompts.js';
+import { selectTools, TOOL_DEFS } from '../src/tools/index.js';
+import { connectClient } from './helpers/app.js';
 
 function validEnv(): NodeJS.ProcessEnv {
   return {
@@ -205,6 +206,23 @@ it.each([
   expect(message).not.toContain(value);
 });
 
+it('talks plain http to the app only inside this machine or a private network', () => {
+  for (const url of [
+    'http://localhost:3000',
+    'http://app:3000',
+    'http://10.0.0.5',
+    'http://[fd00::1]',
+  ]) {
+    expect(loadConfig({ ...validEnv(), MANAWG_BASE_URL: url }).baseUrl).toBe(url);
+  }
+  expect(
+    thrownMessage(() => loadConfig({ ...validEnv(), MANAWG_BASE_URL: 'http://manawg.example' })),
+  ).toContain('MANAWG_BASE_URL must use https');
+  expect(
+    thrownMessage(() => loadConfig({ ...validEnv(), MANAWG_SUPABASE_URL: 'http://8.8.8.8' })),
+  ).toContain('MANAWG_SUPABASE_URL must use https');
+});
+
 it('narrows the tool list to MANAWG_TOOLSETS and keeps overview', () => {
   expect(loadConfig(validEnv()).toolsets).toBeUndefined();
   expect(loadConfig({ ...validEnv(), MANAWG_TOOLSETS: 'all' }).toolsets).toBeUndefined();
@@ -214,8 +232,8 @@ it('narrows the tool list to MANAWG_TOOLSETS and keeps overview', () => {
     MANAWG_TOOLSETS: ' Money, shopping,money ',
   }).toolsets;
   expect(toolsets).toEqual(['money', 'shopping']);
-  const names = selectTools(TOOL_DEFS, false, toolsets).map((tool) => tool.name);
-  expect(names).toContain('wg_overview');
+  const names = selectTools(TOOL_DEFS, toolsets).map((tool) => tool.name);
+  expect(names).toContain('flat_get');
   expect(names).toContain('expense_create');
   expect(names).toContain('shopping_add');
   expect(names).not.toContain('chat_send');
@@ -233,9 +251,7 @@ it('offers only the prompts whose tools are registered', async () => {
     call: () => Promise.reject(new Error('prompts never call the app')),
   };
   const server = buildServer(unusedClient, { toolsets: ['money'] });
-  const client = new Client({ name: 'prompts', version: '0.0.0' });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+  const client = await connectClient(server, 'prompts');
 
   const { prompts } = await client.listPrompts();
   expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
@@ -244,35 +260,43 @@ it('offers only the prompts whose tools are registered', async () => {
   ]);
 
   const reminder = await client.getPrompt({ name: 'payment_reminder', arguments: { tone: 'dry' } });
-  expect(JSON.stringify(reminder.messages)).toContain('Requested tone: dry');
+  expect(JSON.stringify(reminder.messages)).toContain('Tone: dry.');
 
   await client.close();
   await server.close();
 });
 
-it.each([
-  { allowDestructive: false },
-  { allowDestructive: true },
-  { allowDestructive: true, toolsets: ['shopping'] as const },
-  { allowDestructive: false, toolsets: ['money'] as const },
-])('names only registered tools in the server instructions (%j)', async (options) => {
-  const unusedClient: ManaWgClient = {
-    call: () => Promise.reject(new Error('initialize never calls the app')),
-  };
-  const server = buildServer(unusedClient, options);
-  const client = new Client({ name: 'instructions', version: '0.0.0' });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+// A prompt is offered when its declared toolsets are registered; a tool it names outside them
+// would send the agent to a tool that may not exist.
+it.each(PROMPT_DEFS)('names only tools of its own toolsets in $name', (prompt) => {
+  const named = new Set(prompt.render({}).match(/\b[a-z]+(?:_[a-z]+)+\b/g));
+  const toolsets = new Map(TOOL_DEFS.map((tool) => [tool.name, tool.toolset]));
 
-  const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
-  const instructions = client.getInstructions() ?? '';
-  const named = TOOL_DEFS.map((tool) => tool.name).filter((name) =>
-    new RegExp(`\\b${name}\\b`).test(instructions),
-  );
-
-  expect(instructions).toContain('wg_overview');
-  expect(named.filter((name) => !listed.has(name))).toEqual([]);
-
-  await client.close();
-  await server.close();
+  for (const name of named) {
+    expect(toolsets.has(name), name).toBe(true);
+    expect(['overview', ...prompt.toolsets], name).toContain(toolsets.get(name));
+  }
 });
+
+it.each([{}, { toolsets: ['shopping'] as const }, { toolsets: ['money'] as const }])(
+  'names only registered tools in the server instructions (%j)',
+  async (options) => {
+    const unusedClient: ManaWgClient = {
+      call: () => Promise.reject(new Error('discovery never calls the app')),
+    };
+    const server = buildServer(unusedClient, options);
+    const client = await connectClient(server, 'instructions');
+
+    const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
+    const instructions = client.getInstructions() ?? '';
+    const named = TOOL_DEFS.map((tool) => tool.name).filter((name) =>
+      new RegExp(`\\b${name}\\b`).test(instructions),
+    );
+
+    expect(instructions).toContain('flat_get');
+    expect(named.filter((name) => !listed.has(name))).toEqual([]);
+
+    await client.close();
+    await server.close();
+  },
+);

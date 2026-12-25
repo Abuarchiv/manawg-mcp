@@ -4,10 +4,14 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { createSessionController, type SessionController } from '../src/auth.js';
+import { bearerCredentials, createManaWgClient, sessionCredentials } from '../src/app/client.js';
+import { ManaWgError } from '../src/app/errors.js';
+import {
+  createSessionController,
+  type SessionController,
+  sessionCacheAccount,
+} from '../src/auth/session.js';
 import type { AppConfig } from '../src/config.js';
-import { ManaWgError } from '../src/errors.js';
-import { bearerCredentials, createManaWgClient, sessionCredentials } from '../src/manawg-client.js';
 import { useCleanup } from './helpers/app.js';
 
 const validConfig: Pick<AppConfig, 'baseUrl' | 'origin' | 'timeoutMs' | 'defaultWgCode'> = {
@@ -146,7 +150,12 @@ it.each([502, 503, 504])(
       .mockResolvedValueOnce(jsonResponse({ item: { id: '1' } }));
     const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
 
-    await client.call({ path: ['shopping'], method: 'POST', body: { name: 'Milch' } });
+    await client.call({
+      path: ['shopping'],
+      method: 'POST',
+      body: { name: 'Milch' },
+      replay: true,
+    });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const firstHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Headers;
@@ -154,6 +163,64 @@ it.each([502, 503, 504])(
     expect(firstHeaders.get('idempotency-key')).toBe(secondHeaders.get('idempotency-key'));
   },
 );
+
+it('does not repeat a write the app cannot replay, and says it may be saved', async () => {
+  const fetchMock = answering({}, 502);
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['invites'], method: 'POST', body: {} })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(thrown).toMatchObject({ code: 'internal_error', unconfirmed: true });
+});
+
+it('says a write may be saved when the app accepted it but its answer could not be read', async () => {
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(
+      new Response('{"expense":', { status: 201, headers: { 'content-type': 'application/json' } }),
+    );
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['expenses'], method: 'POST', body: {}, replay: true })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(thrown).toMatchObject({ code: 'invalid_response', unconfirmed: true });
+});
+
+it('does not call a write that the app turned away as busy each time possibly saved', async () => {
+  const fetchMock = answering({ error: 'service_unavailable', code: 'busy_retry' }, 503);
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['expenses'], method: 'POST', body: {}, replay: true })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(thrown).toMatchObject({ code: 'busy_retry', unconfirmed: false });
+});
+
+it('retries a write that never reached the app and does not call a missing row deleted', async () => {
+  const refused = Object.assign(new TypeError('fetch failed'), {
+    cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),
+  });
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(refused)
+    .mockResolvedValueOnce(jsonResponse({ error: 'not_found', code: 'item_not_found' }, 404));
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['shopping', 'x'], method: 'DELETE' })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(thrown).toMatchObject({ code: 'item_not_found', unconfirmed: false });
+});
 
 it('retries reads on a transient status and fails after the attempts', async () => {
   const fetchMock = answering({}, 503);
@@ -262,26 +329,6 @@ it('keeps retry-after seconds from rate limits', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(thrown).toBeInstanceOf(ManaWgError);
   expect((thrown as ManaWgError).retryAfterSeconds).toBe(17);
-  expect((thrown as ManaWgError).details).toBeUndefined();
-});
-
-it('forwards validation details but not the rest of the error body', async () => {
-  const fetchMock = answering(
-    {
-      error: `secret:${SECRET}`,
-      code: 'validation_errors',
-      details: { errors: [{ path: 'name', message: 'too short' }] },
-    },
-    400,
-  );
-  const client = createManaWgClient(validConfig, fetchMock);
-
-  const thrown = await client
-    .call({ path: ['shopping'], method: 'POST', body: {} })
-    .catch((error: unknown) => error);
-
-  expect((thrown as ManaWgError).details).toContain('too short');
-  expect(String((thrown as ManaWgError).message)).not.toContain(SECRET);
 });
 
 it('answers with the status code when an error body is not JSON', async () => {
@@ -563,9 +610,24 @@ it('fails a call at the 45 s deadline while its token requests are still running
   later(() => rmSync(dir, { recursive: true, force: true }));
   const sessionCachePath = join(dir, 'session.json');
   // An expired session: refresh it, then the configured refresh token, then the password.
+  const authConfig = {
+    mode: 'session' as const,
+    url: 'https://project.supabase.co',
+    appUrl: 'https://project.supabase.co',
+    publishableKey: 'sb_publishable_key_abc',
+    bootstrapRefreshToken: 'bootstrap-refresh',
+    email: 'member@example.test',
+    password: 'correct horse battery',
+    sessionCachePath,
+  };
   writeFileSync(
     sessionCachePath,
-    JSON.stringify({ access_token: 'old', refresh_token: 'old-refresh', expires_at: 1 }),
+    JSON.stringify({
+      access_token: 'old',
+      refresh_token: 'old-refresh',
+      expires_at: 1,
+      account: sessionCacheAccount(authConfig),
+    }),
   );
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((url) => {
     if (!String(url).includes('/auth/v1/token')) {
@@ -576,19 +638,7 @@ it('fails a call at the 45 s deadline while its token requests are still running
       setTimeout(() => resolve(jsonResponse({ error: 'invalid_grant' }, 400)), 19_000);
     });
   });
-  const session = createSessionController(
-    {
-      mode: 'session',
-      url: 'https://project.supabase.co',
-      publishableKey: 'sb_publishable_key_abc',
-      bootstrapRefreshToken: 'bootstrap-refresh',
-      email: 'member@example.test',
-      password: 'correct horse battery',
-      sessionCachePath,
-    },
-    fetchMock,
-    20_000,
-  );
+  const session = createSessionController(authConfig, fetchMock, 20_000);
   const client = createManaWgClient(validConfig, fetchMock, sessionCredentials(session));
 
   const call = track(client.call({ path: ['shopping'] }));

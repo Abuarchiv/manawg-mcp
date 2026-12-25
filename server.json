@@ -3,12 +3,93 @@
   "name": "com.manawg/mcp",
   "title": "ManaWG",
   "description": "Shared-flat app ManaWG: expenses, cleaning rota, shopping list, calendar and chat for agents.",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "websiteUrl": "https://manawg.com",
   "icons": [
-    { "src": "https://manawg.com/icon-512.png", "mimeType": "image/png", "sizes": ["512x512"] },
-    { "src": "https://manawg.com/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }
+    {
+      "src": "https://manawg.com/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    },
+    {
+      "src": "https://manawg.com/icon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
   ],
-  "repository": { "url": "https://github.com/Abuarchiv/manawg-mcp", "source": "github" },
-  "remotes": [{ "type": "streamable-http", "url": "https://mcp.manawg.com/mcp" }]
+  "repository": {
+    "url": "https://github.com/Abuarchiv/manawg-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/abuarchiv/manawg-mcp:1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeHint": "docker",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--volume",
+          "value": "manawg-mcp-data:/data",
+          "description": "Keeps the session, so a rotated refresh token survives a restart."
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "MANAWG_TRANSPORT",
+          "value": "stdio",
+          "description": "The image serves HTTP by default; this runs it over stdio."
+        },
+        {
+          "name": "MANAWG_BASE_URL",
+          "isRequired": true,
+          "format": "string",
+          "description": "Origin of the ManaWG app, e.g. https://manawg.example."
+        },
+        {
+          "name": "MANAWG_SUPABASE_URL",
+          "isRequired": true,
+          "format": "string",
+          "description": "Supabase project URL behind the app."
+        },
+        {
+          "name": "MANAWG_SUPABASE_PUBLISHABLE_KEY",
+          "isRequired": true,
+          "format": "string",
+          "description": "Supabase publishable key of that project."
+        },
+        {
+          "name": "MANAWG_SUPABASE_REFRESH_TOKEN",
+          "isSecret": true,
+          "format": "string",
+          "description": "Refresh token of the ManaWG account. Set this, or MANAWG_EMAIL and MANAWG_PASSWORD."
+        },
+        {
+          "name": "MANAWG_EMAIL",
+          "format": "string",
+          "description": "Email of the ManaWG account, for password sign-in."
+        },
+        {
+          "name": "MANAWG_PASSWORD",
+          "isSecret": true,
+          "format": "string",
+          "description": "Password of the ManaWG account, for password sign-in."
+        },
+        {
+          "name": "MANAWG_WG_CODE",
+          "format": "string",
+          "description": "Default flat share code; without it the account's only flat is used."
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.manawg.com/mcp"
+    }
+  ]
 }

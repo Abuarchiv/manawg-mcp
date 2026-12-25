@@ -1,30 +1,28 @@
-import { TOOLSET_NAMES, type ToolsetName, toolsetEnabled } from '../toolsets.js';
 import { calendarTools } from './calendar.js';
 import { chatTools } from './chat.js';
 import { choreTools } from './chores.js';
-import { financeTools } from './finance.js';
-import { householdTools } from './household.js';
-import { inventoryTools } from './inventory.js';
+import type { ToolDef } from './define.js';
 import { memberTools } from './members.js';
-import { noteTools } from './notes.js';
+import { moneyTools } from './money.js';
 import { overviewTools } from './overview.js';
+import { postTools } from './posts.js';
 import { recurringTools } from './recurring.js';
 import { shoppingTools } from './shopping.js';
-import type { ToolDef } from './types.js';
+import { supplyTools } from './supplies.js';
+import { TOOLSET_NAMES, type ToolsetName, toolsetEnabled } from './toolsets.js';
 
 /** The tools of each MANAWG_TOOLSETS group (names in ../toolsets.ts). */
 const TOOLSETS = {
   overview: overviewTools,
-  money: financeTools,
+  members: memberTools,
+  money: moneyTools,
   recurring: recurringTools,
   shopping: shoppingTools,
-  supplies: inventoryTools,
+  supplies: supplyTools,
   chores: choreTools,
-  notes: noteTools,
+  posts: postTools,
   chat: chatTools,
   calendar: calendarTools,
-  members: memberTools,
-  household: householdTools,
 } as const satisfies Record<ToolsetName, ToolDef[]>;
 
 /** A tool together with the MANAWG_TOOLSETS group it was registered under. */
@@ -35,16 +33,12 @@ export const TOOL_DEFS: RegisteredTool[] = TOOLSET_NAMES.flatMap((name) =>
 );
 
 /**
- * Drops destructive tools unless allowed, and tools outside the chosen toolsets when a list is
- * given (`undefined` keeps every toolset). The `overview` toolset is always kept.
+ * Drops the tools outside the chosen toolsets when a list is given (`undefined` keeps every
+ * toolset). The `overview` toolset is always kept.
  */
 export function selectTools(
   tools: RegisteredTool[],
-  allowDestructive: boolean,
   toolsets?: readonly ToolsetName[],
 ): RegisteredTool[] {
-  return tools.filter(
-    (tool) =>
-      (allowDestructive || tool.gate !== 'destructive') && toolsetEnabled(tool.toolset, toolsets),
-  );
+  return tools.filter((tool) => toolsetEnabled(tool.toolset, toolsets));
 }

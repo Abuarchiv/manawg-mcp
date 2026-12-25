@@ -1,7 +1,7 @@
-import { httpHandlerOptions } from './app.js';
+import { errorMessage } from './app/errors.js';
 import { loadConfig } from './config.js';
-import { errorMessage } from './errors.js';
-import { createHttpHandler, type HttpHandler } from './http.js';
+import { createHttpHandler, type HttpHandler } from './http/handler.js';
+import { httpHandlerOptions } from './runtime.js';
 
 type Built = { handler?: HttpHandler };
 

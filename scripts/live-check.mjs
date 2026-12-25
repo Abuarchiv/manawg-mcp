@@ -5,10 +5,10 @@
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { createSessionController } from '../dist/auth.js';
+import { createManaWgClient, sessionCredentials } from '../dist/app/client.js';
+import { ManaWgError } from '../dist/app/errors.js';
+import { createSessionController } from '../dist/auth/session.js';
 import { loadConfig } from '../dist/config.js';
-import { ManaWgError } from '../dist/errors.js';
-import { createManaWgClient, sessionCredentials } from '../dist/manawg-client.js';
 
 function mask(value) {
   if (!value) {
@@ -20,10 +20,6 @@ function mask(value) {
 function describe(error) {
   if (error instanceof ManaWgError) {
     return `code=${error.code} status=${error.status}`;
-  }
-  // The session controller signs in with a plain Error whose message is already safe to print.
-  if (error instanceof Error && error.message === 'auth_failed') {
-    return 'code=auth_failed';
   }
   if (error instanceof Error) {
     return `unexpected=${error.name}`;
@@ -61,7 +57,9 @@ console.log(
   `wg_code: ${config.defaultWgCode ? mask(config.defaultWgCode) : 'only flat of the account'}`,
 );
 console.log(`auth_mode: ${config.auth.bootstrapRefreshToken ? 'refresh_token' : 'password'}`);
-console.log(`destructive_tools: ${config.allowDestructive ? 'enabled' : 'disabled'}`);
+console.log(
+  `confirmation: ${config.allowDestructive ? 'skipped (MANAWG_ALLOW_DESTRUCTIVE)' : 'asked through the client'}`,
+);
 
 const auth = createSessionController(config.auth);
 const client = createManaWgClient(config, fetch, sessionCredentials(auth));
@@ -85,13 +83,13 @@ const probes = [
     () => reach(`${config.auth.url}/auth/v1/health`, { apikey: config.auth.publishableKey }),
   ],
   ['session', async () => `${(await auth.cookieHeader()).length} chars`],
-  ['wg_list', () => client.call({ path: ['mine'], scope: 'account' })],
-  ['wg_overview', () => client.call({ path: [] })],
+  ['flat_list', () => client.call({ path: ['mine'], scope: 'account' })],
+  ['flat_get', () => client.call({ path: [] })],
   ['dashboard', () => client.call({ path: ['dashboard'] })],
   ['shopping', () => client.call({ path: ['shopping'] })],
   ['expenses', () => client.call({ path: ['expenses'] })],
   ['members', () => client.call({ path: ['members'], query: { limit: 5, offset: 0 } })],
-  ['chat_messages', () => client.call({ path: ['chat', 'messages'], query: { limit: 5 } })],
+  ['chat_list', () => client.call({ path: ['chat', 'messages'], query: { limit: 5 } })],
   ['chores', () => client.call({ path: ['chores'] })],
   ['inventory', () => client.call({ path: ['inventory'] })],
   ['events', () => client.call({ path: ['events'] })],

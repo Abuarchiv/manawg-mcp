@@ -3,15 +3,15 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { McpServer } from '@modelcontextprotocol/server';
 import { expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import type { ManaWgClient } from '../src/app/client.js';
+import { createHttpHandler } from '../src/http/handler.js';
 import {
-  createHttpHandler,
   type HttpServerOptions,
   type RunningHttpServer,
   startHttpServer,
-} from '../src/http.js';
-import type { ManaWgClient } from '../src/manawg-client.js';
-import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server.js';
-import { selectTools, TOOL_DEFS } from '../src/tools/registry.js';
+} from '../src/http/node.js';
+import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server/build.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
 import { useCleanup } from './helpers/app.js';
 
 const later = useCleanup();
@@ -115,12 +115,17 @@ it('serves initialize and tools/list over http', async () => {
 
   const init = await rpc(running, INITIALIZE);
   expect(init.status).toBe(200);
-  expect(init.payload).toMatchObject({ jsonrpc: '2.0', id: 1 });
+  // The lists are fixed for the life of the process: nothing for subscriptions/listen to hold.
+  expect(init.payload).toMatchObject({
+    jsonrpc: '2.0',
+    id: 1,
+    result: { capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } } },
+  });
 
   const tools = await rpc(running, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   expect(tools.status).toBe(200);
   const list = tools.payload as { result?: { tools?: Array<{ name: string }> } };
-  expect(list.result?.tools).toHaveLength(selectTools(TOOL_DEFS, false).length);
+  expect(list.result?.tools).toHaveLength(TOOL_DEFS.length);
 });
 
 it('names the server, its website and description at initialize', async () => {
@@ -157,9 +162,7 @@ it('lets 2026-07-28 clients cache the static lists for an hour, but not flat dat
   const hour = { ttlMs: 3_600_000, cacheScope: 'public' };
   expect(hint(await client.listTools())).toEqual(hour);
   expect(hint(await client.listPrompts())).toEqual(hour);
-  expect(hint(await client.listResourceTemplates())).toEqual(hour);
-  // Resource lists carry the member's own entities.
-  expect(hint(await client.listResources())).toEqual({ ttlMs: 0, cacheScope: 'private' });
+  expect(hint(await client.listResources())).toEqual(hour);
 });
 
 it('guards the mcp endpoint with a bearer api key and leaves health open', async () => {
@@ -324,6 +327,19 @@ it('keeps the Origin check on a loopback bind when CORS is on and no key is set'
 
   const rebound = await rawRequest(cors, { ...MCP_HEADERS, host: 'evil.example' });
   expect(rebound.status).toBe(403);
+});
+
+it('refuses a foreign Origin when CORS is off, whatever the auth', async () => {
+  const apiKey = 'deploy-secret-0123456789';
+  const running = await startHttp({ auth: { kind: 'api-key', apiKey } });
+  const call = (origin?: string) =>
+    rpc(running, INITIALIZE, {
+      headers: { authorization: `Bearer ${apiKey}`, ...(origin ? { origin } : {}) },
+    });
+
+  expect((await call('https://evil.example')).status).toBe(403);
+  expect((await call()).status).toBe(200);
+  expect((await call(new URL(running.url).origin)).status).toBe(200);
 });
 
 it('lets any origin call an endpoint that needs an API key when CORS is on', async () => {

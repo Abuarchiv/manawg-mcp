@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isoDateTime, uuid, withoutId } from './shared.js';
-import { defineTool } from './types.js';
+import { defineTool } from './define.js';
+import { isoDateTime, uuid } from './fields.js';
 
 const recurrenceType = z.enum(['days', 'months']);
 const choreTitle = z.string().trim().min(1).max(120);
@@ -8,12 +8,14 @@ const intervalDays = z.number().int().min(1).max(365);
 const scheduleMode = z.enum(['floating', 'fixed']);
 const choreNotes = z.string().trim().max(300);
 const choreEffort = z.number().int().min(1).max(3);
+/** The app rejects due dates outside these years. */
+const dueDate = isoDateTime.refine((value) => {
+  const year = new Date(value).getUTCFullYear();
+  return year >= 1900 && year <= 2200;
+}, 'The year must be 1900..2200.');
+
 const scheduleModeText =
-  'floating (default) keeps the rhythm but re-anchors on the completion day when a round is completed late; fixed keeps the weekday or day of the month and never slides.';
-const notesText =
-  'Short note on what counts as done, at most 300 characters, e.g. "Floor, toilet and sink".';
-const effortText =
-  'Effort of the chore from 1 (quick) to 3 (heavy). Together with how often the chore comes round it weighs into who is next in the rotation.';
+  'floating moves the rhythm to the completion day when a round is done late, fixed keeps the weekday or day of the month';
 
 const MAX_INTERVAL_MONTHS = 60;
 
@@ -31,207 +33,219 @@ const intervalFitsUnit = {
 
 export const choreTools = [
   defineTool({
-    name: 'chores_list',
-    title: 'Read the cleaning rota',
+    name: 'chore_list',
+    title: 'List chores',
     description:
-      'List every recurring chore of the flat, soonest nextDueAt first. Each chore carries assignedMemberId, intervalDays, recurrenceType, scheduleMode (floating or fixed), notes (what counts as done, or null), effort (1 to 3), nextDueAt, lastCompletedAt and lastCompletedByName; the response also has monthCompletions (completions this month per member id). Use this to see who is due and as the required read before chore_complete and chore_skip, which need nextDueAt and assignedMemberId from here. For a single chore use chore_get.',
-    method: 'GET',
+      "List the flat's recurring chores, soonest due first, with completions per member this month. Use it to see who is due, to find chore ids and before chore_complete or chore_skip, which take nextDueAt and assignedMemberId from here. For one chore by id use chore_get.",
+    route: 'GET /chores',
     input: z.strictObject({}),
-    path: () => ['chores'],
   }),
   defineTool({
     name: 'chore_get',
-    title: 'Read one chore',
+    title: 'Get a chore',
     description:
-      'Fetch a single chore by id with its schedule (title, intervalDays, recurrenceType, scheduleMode, nextDueAt, assignedMemberId) and its notes and effort. Use when you already know the id; use chores_list to find ids, see all chores, or read last completion data, which this tool does not include. Returns chore_not_found if the id is not a chore of this flat.',
-    method: 'GET',
+      'Read one chore by id: schedule, assignee, notes and effort. Use it when you already have the id, for example to get updatedAt before chore_update. Use chore_list to find ids, see all chores or see who last completed one.',
+    route: 'GET /chores/{id}',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
+      id: uuid.describe('Id of the chore, from chore_list.'),
     }),
-    path: (input) => ['chores', input.id],
   }),
   defineTool({
     name: 'chore_create',
     title: 'Create a chore',
     description:
-      'Create a new recurring chore in the flat. Use for a task that repeats on a fixed rhythm; to mark an existing chore as done use chore_complete, and to change an existing chore use chore_update. If nextDueAt is omitted the first due date is one interval from now. scheduleMode, notes and effort are optional. A chore assigned to another member that is due within 24 hours sends that member a push notification; self-assignment does not. An assignee who is not an active member fails with member_not_in_wg. Returns the created chore.',
-    method: 'POST',
+      'Add a recurring chore. Use it for a task that repeats; to change an existing one use chore_update, to record one as done use chore_complete. If the chore is assigned to someone other than the caller and due within 24 hours, that member gets a push notification.',
+    route: 'POST /chores',
     input: z
       .strictObject({
         title: choreTitle.describe('Short name of the chore, e.g. "Bathroom".'),
-        nextDueAt: isoDateTime
+        nextDueAt: dueDate
           .optional()
-          .describe(
-            'First due date as ISO 8601 with offset, e.g. 2026-12-01T18:00:00+01:00. Defaults to one interval from now.',
-          ),
+          .describe('First due date and time with offset; omit for one interval from now.'),
         assignedMemberId: uuid
           .nullable()
           .optional()
-          .describe(
-            'Id of the member who does the first round, from members_list. Omit or null for no assignee.',
-          ),
+          .describe('Member who does the first round, from flat_get; omit or null for nobody.'),
         intervalDays: intervalDays
           .optional()
           .describe(
-            'Repeat interval. Counts days, or months when recurrenceType is months (then at most 60). Defaults to 7.',
+            'Repeat interval in days, or in months when recurrenceType is months (then at most 60); omit for 7.',
           ),
-        recurrenceType: recurrenceType
+        recurrenceType: recurrenceType.optional().describe('Unit of intervalDays; omit for days.'),
+        scheduleMode: scheduleMode.optional().describe(`${scheduleModeText}; omit for floating.`),
+        notes: choreNotes
+          .nullable()
           .optional()
-          .describe(
-            'Unit of intervalDays: days (default) or months. Months keep the same day of the month.',
-          ),
-        scheduleMode: scheduleMode
+          .describe('What counts as done, e.g. "Floor, toilet and sink"; omit or null for none.'),
+        effort: choreEffort
           .optional()
-          .describe(`How the next round is scheduled: ${scheduleModeText}`),
-        notes: choreNotes.nullable().optional().describe(`${notesText} Omit or null for none.`),
-        effort: choreEffort.optional().describe(`${effortText} Defaults to 1.`),
+          .describe('From 1 (quick) to 3 (heavy), used to balance the rotation; omit for 1.'),
       })
       .refine(intervalFitsUnit.check, intervalFitsUnit.issue),
-    path: () => ['chores'],
-    body: (input) => input,
   }),
   defineTool({
     name: 'chore_update',
     title: 'Edit a chore',
     description:
-      'Change the title, assignee, next due date, rhythm, schedule mode, notes or effort of an existing chore; send only the fields to change. Use this to rename, reassign or reschedule. To record that the chore was done use chore_complete, which also rotates the assignee. Any member may edit. Handing a chore due within 24 hours to another member sends that member a push notification. Pass expectedUpdatedAt (the updatedAt from chore_get or chores_list) to reject the edit when someone else saved the chore since. Returns chore_not_found for an unknown id, member_not_in_wg for an assignee who is not an active member and chore_changed if the chore was changed by someone else in the meantime: read the chore again and retry. Returns the updated chore.',
-    method: 'PATCH',
+      'Change a chore; send only the fields to change. To record it as done use chore_complete; to ask flatmates to take a chore over, use post_create with choreId. A new assignee closes an open swap request and, if not the caller and the chore is due within 24 hours, gets a push notification.',
+    route: 'PATCH /chores/{id}',
     input: z
       .strictObject({
-        id: uuid.describe('Id of the chore, from chores_list.'),
-        title: choreTitle
-          .optional()
-          .describe('New name of the chore, e.g. "Bathroom". Omit to keep the current one.'),
+        id: uuid.describe('Id of the chore, from chore_list.'),
+        title: choreTitle.optional().describe('New name; omit to keep it.'),
         assignedMemberId: uuid
           .nullable()
           .optional()
-          .describe(
-            'Id of the new assignee, from members_list. Null removes the assignment; omit to keep it.',
-          ),
-        nextDueAt: isoDateTime
+          .describe('New assignee, from flat_get; null removes the assignment, omit to keep it.'),
+        nextDueAt: dueDate
           .optional()
-          .describe('New due date as ISO 8601 with offset. Omit to keep the current one.'),
+          .describe('New due date and time with offset; omit to keep it.'),
         intervalDays: intervalDays
           .optional()
           .describe(
-            'New repeat interval in days, or in months when the recurrenceType is months (then at most 60).',
+            'New interval in days, or in months for a monthly chore (at most 60); omit to keep it.',
           ),
         recurrenceType: recurrenceType
           .optional()
-          .describe('New unit of intervalDays: days or months. Omit to keep the current one.'),
-        scheduleMode: scheduleMode
-          .optional()
-          .describe(`New schedule mode: ${scheduleModeText} Omit to keep the current one.`),
+          .describe('New unit of intervalDays; omit to keep it.'),
+        scheduleMode: scheduleMode.optional().describe(`${scheduleModeText}; omit to keep it.`),
         notes: choreNotes
           .nullable()
           .optional()
-          .describe(
-            `${notesText} Null or an empty text clears the note; omit to keep the current one.`,
-          ),
-        effort: choreEffort.optional().describe(`${effortText} Omit to keep the current one.`),
+          .describe('What counts as done; null or an empty text clears it, omit to keep it.'),
+        effort: choreEffort
+          .optional()
+          .describe('From 1 (quick) to 3 (heavy), used to balance the rotation; omit to keep it.'),
         expectedUpdatedAt: isoDateTime
           .optional()
           .describe(
-            'The updatedAt of the chore as last read from chore_get or chores_list, ISO 8601 with offset. When set, the edit only applies if the chore is unchanged since; otherwise chore_changed. Omit to skip the check.',
+            'updatedAt from chore_get or chore_list, so a newer edit is not overwritten; omit to skip the check.',
           ),
       })
       .refine(intervalFitsUnit.check, intervalFitsUnit.issue),
-    path: (input) => ['chores', input.id],
-    body: withoutId,
   }),
   defineTool({
     name: 'chore_complete',
     title: 'Complete a chore',
     description:
-      "Mark the current round of a chore as done by the calling member. The app schedules the next due date from the cadence (a fixed chore keeps its weekday or day of the month), moves the chore to the next available member in the rotation (skipping absent members), and closes an open swap request for it. Call chores_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double completion is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_already_completed if this round was just completed. Not for editing a chore: use chore_update. The response holds the updated chore and completion { id, previous { nextDueAt, assignedMemberId, anchorAt } }; keep them to take a mistaken completion back with chore_complete_undo.",
-    method: 'POST',
+      'Mark the current round done by the caller: the next due date is set and the chore rotates, skipping absent members. Pass nextDueAt and assignedMemberId from chore_list; on chore_occurrence_changed, read again and check it is still due. Closes an open swap request. Returns completion and chore for chore_complete_undo.',
+    route: 'POST /chores/{id}/complete',
+    output: z.looseObject({
+      chore: z.looseObject({ id: z.string() }),
+      completion: z
+        .looseObject({
+          id: z.string(),
+          previous: z.looseObject({
+            nextDueAt: z.string(),
+            assignedMemberId: z.string().nullable(),
+            anchorAt: z.string(),
+          }),
+        })
+        .optional(),
+    }),
+    effect: 'update',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
-      expectedNextDueAt: isoDateTime.describe(
-        "The chore's nextDueAt exactly as returned by chores_list. Identifies the round being completed.",
-      ),
+      id: uuid.describe('Id of the chore, from chore_list.'),
+      expectedNextDueAt: isoDateTime.describe('nextDueAt of the chore from chore_list, unchanged.'),
       expectedAssignedMemberId: uuid
         .nullable()
         .describe(
-          "The chore's assignedMemberId exactly as returned by chores_list, or null if it has no assignee.",
+          'assignedMemberId of the chore from chore_list, unchanged; null if nobody is assigned.',
         ),
-    }),
-    path: (input) => ['chores', input.id, 'complete'],
-    body: (input) => ({
-      expectedNextDueAt: input.expectedNextDueAt,
-      expectedAssignedMemberId: input.expectedAssignedMemberId,
     }),
   }),
   defineTool({
     name: 'chore_skip',
     title: 'Skip a chore round',
     description:
-      "Skip the current round of a chore, for example during holidays, guests or a renovation, without faking a completion: the app moves the chore to its next due date and to the next available member exactly as a completion would, closes an open swap request for it, notes the skip in the activity log and credits nobody with work that was not done. Use it when nobody will do the round; if it was done use chore_complete, to change the schedule itself use chore_update. Call chores_list first and pass the chore's current nextDueAt and assignedMemberId as the expected values so a stale or double skip is rejected. Returns chore_occurrence_changed if the chore moved on since you read it: read again and decide again, do not retry blindly. Returns chore_not_found for an unknown id. There is no undo: chore_update can set the due date and assignee again, but not the internal schedule anchor. Any member may skip. Returns the updated chore.",
-    method: 'POST',
+      'Move a chore to its next due date and assignee without crediting anyone, for example during holidays. Use it when nobody will do this round, otherwise chore_complete. Pass nextDueAt and assignedMemberId from chore_list; if they changed, check before skipping. Closes an open swap request. There is no undo.',
+    route: 'POST /chores/{id}/skip',
+    effect: 'update',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
-      expectedNextDueAt: isoDateTime.describe(
-        "The chore's nextDueAt exactly as returned by chores_list. Identifies the round being skipped.",
-      ),
+      id: uuid.describe('Id of the chore, from chore_list.'),
+      expectedNextDueAt: isoDateTime.describe('nextDueAt of the chore from chore_list, unchanged.'),
       expectedAssignedMemberId: uuid
         .nullable()
         .describe(
-          "The chore's assignedMemberId exactly as returned by chores_list, or null if it has no assignee.",
+          'assignedMemberId of the chore from chore_list, unchanged; null if nobody is assigned.',
         ),
     }),
-    path: (input) => ['chores', input.id, 'skip'],
-    body: withoutId,
+  }),
+  defineTool({
+    name: 'chore_restart',
+    title: 'Reschedule overdue chores',
+    description:
+      'Give overdue chores new due dates in one call without crediting anyone, for example after a holiday. Only chores due before today move; each new date must lie between today and 6 days ahead, Berlin time. A chore done or edited meanwhile is skipped. For a single round use chore_skip. Returns moved and skipped ids.',
+    route: 'POST /chores/restart',
+    effect: 'update',
+    idempotent: true,
+    input: z.strictObject({
+      chores: z
+        .array(
+          z.strictObject({
+            id: uuid.describe('Id of an overdue chore, from chore_list.'),
+            expectedNextDueAt: isoDateTime.describe(
+              'nextDueAt of the chore from chore_list, unchanged.',
+            ),
+            nextDueAt: isoDateTime.describe('New due time, today to 6 days ahead.'),
+          }),
+        )
+        .min(1)
+        .max(100)
+        .describe('Chores to move, each with its new due time.'),
+    }),
+  }),
+  defineTool({
+    name: 'chore_remind',
+    title: 'Remind a flatmate of an overdue chore',
+    description:
+      "Push the member assigned to an overdue chore, only on explicit request. Not for the caller's own chores; once per chore and day for the whole flat. Refused while the assignee is away, has chore pushes off or no push set up, or is in quiet hours. Returns whether the push was delivered.",
+    route: 'POST /chores/{id}/remind',
+    confirm: () => 'Send the flatmate a push about this overdue chore?',
+    input: z.strictObject({
+      id: uuid.describe('Id of an overdue chore, from chore_list.'),
+    }),
   }),
   defineTool({
     name: 'chore_complete_undo',
     title: 'Undo a chore completion',
     description:
-      "Take back the caller's own latest completion of a chore: the app restores the due date, assignee and anchor from before the completion, reopens the swap request the completion closed and removes the completion from the history. Use it right after chore_complete when it was a mistake; to change a chore for any other reason use chore_update. Only the member who completed can undo (not_owner for others), only the latest completion, and only within about two minutes after the chore last changed (undo_expired afterwards, not_latest_completion if a later completion exists, completion_not_found if it was already undone). Returns chore_changed if the chore moved on since the completion: read it again. Not idempotent: a second call fails. Pass back the completion and chore values exactly as the chore_complete response returned them. Returns the restored chore.",
-    method: 'POST',
+      "Take back the caller's own latest completion, restoring due date, assignee and swap request. Use it for a mistaken chore_complete; for other changes use chore_update. Only works within 2 minutes of that completion and while its due date and assignee are unchanged. Pass completion and chore values from the chore_complete response unchanged.",
+    route: 'POST /chores/{id}/complete/undo',
+    effect: 'delete',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore, from chores_list.'),
-      completionId: uuid.describe(
-        'Id of the completion to undo, from completion.id in the chore_complete response.',
-      ),
+      id: uuid.describe('chore.id from the chore_complete response.'),
+      completionId: uuid.describe('completion.id from the chore_complete response.'),
       previous: z
         .strictObject({
           nextDueAt: isoDateTime.describe(
-            'The chore state to restore: completion.previous.nextDueAt from the chore_complete response.',
+            'completion.previous.nextDueAt from the chore_complete response.',
           ),
           assignedMemberId: uuid
             .nullable()
             .describe(
-              'The assignee to restore: completion.previous.assignedMemberId from the chore_complete response.',
+              'completion.previous.assignedMemberId from the chore_complete response; may be null.',
             ),
           anchorAt: isoDateTime.describe(
-            'The schedule anchor to restore: completion.previous.anchorAt from the chore_complete response.',
+            'completion.previous.anchorAt from the chore_complete response.',
           ),
         })
-        .describe(
-          'The completion.previous object from the chore_complete response, passed back unchanged.',
-        ),
-      expectedNextDueAt: isoDateTime.describe(
-        'The chore nextDueAt as returned by chore_complete. The undo only applies while the chore still has it.',
-      ),
+        .describe('completion.previous from the chore_complete response, unchanged.'),
+      expectedNextDueAt: isoDateTime.describe('chore.nextDueAt from the chore_complete response.'),
       expectedAssignedMemberId: uuid
         .nullable()
-        .describe(
-          'The chore assignedMemberId as returned by chore_complete, or null. The undo only applies while the chore still has it.',
-        ),
+        .describe('chore.assignedMemberId from the chore_complete response; may be null.'),
     }),
-    path: (input) => ['chores', input.id, 'complete', 'undo'],
-    body: withoutId,
   }),
   defineTool({
     name: 'chore_delete',
     title: 'Delete a chore',
     description:
-      'Permanently delete a chore from the flat, including its completion history; this cannot be undone. Use only for a chore created by mistake or that no longer applies. To just reschedule or reassign use chore_update, and to record a finished round use chore_complete. Only a flat admin may delete (admin_required for other members). Returns chore_not_found for an unknown id.',
-    method: 'DELETE',
-    gate: 'destructive',
+      'Delete a chore and its completion history for good. Use it only for a chore created by mistake or no longer needed; to reschedule or reassign use chore_update, to skip one round chore_skip. Admins only. Closes an open swap request. Read chore_list first for the id.',
+    route: 'DELETE /chores/{id}',
+    confirm: () => 'Delete this chore for the whole flat? This cannot be undone.',
     input: z.strictObject({
-      id: uuid.describe('Id of the chore to delete, from chores_list.'),
+      id: uuid.describe('Id of the chore, from chore_list.'),
     }),
-    path: (input) => ['chores', input.id],
   }),
 ];

@@ -7,10 +7,10 @@ import {
   SignJWT,
 } from 'jose';
 import { beforeAll, expect, it, vi } from 'vitest';
-import { serverFactory } from '../src/app.js';
+import { supabaseTokenVerifier } from '../src/auth/oauth.js';
 import { type AppConfig, loadConfig, type OAuthConfig } from '../src/config.js';
-import { type RunningHttpServer, startHttpServer } from '../src/http.js';
-import { supabaseTokenVerifier } from '../src/oauth.js';
+import { type RunningHttpServer, startHttpServer } from '../src/http/node.js';
+import { serverFactory } from '../src/runtime.js';
 import { useCleanup } from './helpers/app.js';
 
 // Hosted mode end to end over real HTTP: discovery documents, the bearer challenge, local JWT

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { distributeCentsByWeights, splitByShares } from '../src/split-shares.js';
+import { distributeCentsByWeights, splitByShares } from '../src/tools/split-shares.js';
 
 // Same cases as the app's split-math tests: the cents must match its largest-remainder booking.
 

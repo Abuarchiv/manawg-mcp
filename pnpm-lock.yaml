@@ -13,7 +13,7 @@ importers:
   .:
     dependencies:
       '@modelcontextprotocol/server':
-        specifier: ^2
+        specifier: ^2.6.0
         version: 2.6.0
       jose:
         specifier: ^6
@@ -26,7 +26,7 @@ importers:
         specifier: ^2.6.11
         version: 2.6.11
       '@modelcontextprotocol/client':
-        specifier: ^2
+        specifier: ^2.6.0
         version: 2.6.0
       '@types/node':
         specifier: ^24.0.0

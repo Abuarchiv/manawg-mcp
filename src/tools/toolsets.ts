@@ -1,16 +1,15 @@
 /** Tool groups a deployment can pick with MANAWG_TOOLSETS. `overview` is always registered. */
 export const TOOLSET_NAMES = [
   'overview',
+  'members',
   'money',
   'recurring',
   'shopping',
   'supplies',
   'chores',
-  'notes',
+  'posts',
   'chat',
   'calendar',
-  'members',
-  'household',
 ] as const;
 
 export type ToolsetName = (typeof TOOLSET_NAMES)[number];

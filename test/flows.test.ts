@@ -9,12 +9,12 @@ const harness = useHarness();
 it('keeps one session across tools and resources, and recovers when it is revoked', async () => {
   const h = await harness();
 
-  await h.call('dashboard_get');
-  await h.client.readResource({ uri: 'manawg://current/dashboard' });
+  await h.call('flat_summary');
+  await h.client.readResource({ uri: 'manawg://current/summary' });
   expect(h.app.tokenCalls()).toBe(1);
 
   h.app.revokeSession();
-  await h.call('dashboard_get');
+  await h.call('flat_summary');
   expect(h.app.tokenCalls()).toBe(2);
 });
 
@@ -35,9 +35,9 @@ it('walks the shopping list: duplicates and stale versions are reported, a re-re
     expectedUpdatedAt: '2020-01-01T00:00:00Z',
     expectedBoughtAt: null,
   };
-  expect(await h.callError('shopping_set_bought', stale)).toContain('shopping_item_changed');
+  expect(await h.callError('shopping_update', stale)).toContain('shopping_item_changed');
 
-  await h.call('shopping_set_bought', {
+  await h.call('shopping_update', {
     id: item?.id,
     bought: true,
     expectedUpdatedAt: item?.updatedAt,
@@ -148,34 +148,35 @@ it('reports long rate limits with retry_after_s instead of sleeping, and never l
   expect(message).not.toContain('do-not-leak');
 });
 
-it('bounds large payloads and pages the expense list', async () => {
+it('pages the expense list without skipping a row', async () => {
   const h = await harness();
   h.app.state.expenses = Array.from({ length: 250 }, (_, i) => ({
     id: `e${i}`,
     amountCents: i,
-    description: 'x',
+    description: 'x'.repeat(1000),
     splits: [],
   }));
 
-  const { contents } = await h.client.readResource({ uri: 'manawg://current/expenses' });
-  const resource = JSON.parse((contents[0] as { text: string }).text);
-  expect(resource.expenses).toHaveLength(100);
-  expect(resource._mcp).toEqual({ truncated: true, fields: ['expenses'] });
-
-  const page = (await h.call('expenses_list', { limit: 20, offset: 240 })) as {
-    expenses: Array<{ id: string }>;
-    total: number;
-    hasMore: boolean;
-  };
-  expect(page.expenses.map((expense) => expense.id)[0]).toBe('e240');
-  expect(page.expenses).toHaveLength(10);
-  expect(page).toMatchObject({ total: 250, hasMore: false });
+  // A page of 200 such expenses is over the result cap: it ends early and nextOffset resumes there.
+  const seen: string[] = [];
+  let offset: number | undefined = 0;
+  while (offset !== undefined) {
+    const page = (await h.call('expense_list', { limit: 200, offset })) as {
+      expenses: Array<{ id: string }>;
+      nextOffset?: number;
+      _mcp?: unknown;
+    };
+    expect(page._mcp).toBeUndefined();
+    seen.push(...page.expenses.map((expense) => expense.id));
+    offset = page.nextOffset;
+  }
+  expect(seen).toEqual(h.app.state.expenses.map((expense) => expense.id));
 });
 
 it('returns the CSV export as text', async () => {
   const h = await harness();
 
-  expect(await h.call('export_get', { format: 'csv', section: 'expenses' })).toEqual({
+  expect(await h.call('flat_export', { format: 'csv', section: 'expenses' })).toEqual({
     contentType: 'text/csv; charset=utf-8',
     content: 'id,description\n1,Pizza\n',
   });
@@ -185,31 +186,18 @@ it('returns the CSV export as text', async () => {
 it('reaches account routes without the WG code', async () => {
   const h = await harness();
 
-  const mine = await h.call('wg_list');
+  const mine = await h.call('flat_list');
   expect(mine.wgs).toHaveLength(1);
-  await h.call('wg_create', { name: 'Zweite WG', creatorName: 'Ada' });
+  await h.call('flat_create', { name: 'Zweite WG', creatorName: 'Ada' });
 
   expect(h.app.seen.map((entry) => entry.path)).toEqual(['/api/wg/mine', '/api/wg']);
-});
-
-it('serves entity resources by id and refuses malformed ids before any request', async () => {
-  const h = await harness();
-  const before = h.app.seen.length;
-
-  await expect(h.client.readResource({ uri: 'manawg://current/event/not-a-uuid' })).rejects.toThrow(
-    'ManaWG request failed',
-  );
-  expect(h.app.seen.length).toBe(before);
-
-  await h.client.readResource({ uri: `manawg://current/event/${MEMBER_A}` });
-  expect(h.app.seen.at(-1)?.path).toBe(`/api/wg/${WG_CODE}/events/${MEMBER_A}`);
 });
 
 it('works in the only flat of the account without any configured code', async () => {
   const h = await harness({ defaultWgCode: null, credentials: 'bearer' });
 
   await h.call('shopping_list');
-  await h.call('chores_list');
+  await h.call('chore_list');
 
   // One lookup of the account's flats, then straight to the flat.
   expect(h.app.seen.map((entry) => entry.path)).toEqual([
@@ -223,7 +211,7 @@ it('stops guessing the flat once the account created a second one', async () => 
   const h = await harness({ defaultWgCode: null });
 
   await h.call('shopping_list');
-  await h.call('wg_create', { name: 'Zweite WG', creatorName: 'Ada' });
+  await h.call('flat_create', { name: 'Zweite WG', creatorName: 'Ada' });
 
   expect(await h.callError('shopping_list')).toContain('wg_code_required');
 });
@@ -232,7 +220,7 @@ it('asks for wgCode when the account has several flats, then serves each flat it
   const h = await harness({ defaultWgCode: null, wgs: [WG_CODE, SECOND_WG_CODE] });
 
   expect(await h.callError('shopping_list')).toBe(
-    'ManaWG request failed: wg_code_required (the account belongs to several flats: call wg_list and pass wgCode)',
+    'ManaWG request failed: wg_code_required (the account belongs to several flats: call flat_list and pass wgCode)',
   );
 
   await h.call('shopping_list', { wgCode: SECOND_WG_CODE.toLowerCase() });

@@ -1,13 +1,11 @@
 import { expect, it } from 'vitest';
-import { SAFE_UPSTREAM_CODES } from '../src/errors.js';
-import { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } from '../src/resources.js';
-import { TOOL_DEFS } from '../src/tools/registry.js';
-import snapshot from './fixtures/app-routes.json' with { type: 'json' };
+import { appRoute, APP_ROUTES as routes } from '../src/app/contract.js';
+import { SAFE_CODES } from '../src/app/errors.js';
+import { RESOURCE_DEFS } from '../src/server/resources.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
 
-// Every tool and resource must call a route the app serves. test/fixtures/app-routes.json is a
-// snapshot of apps/web/src/app/api/wg/**/route.ts.
-
-const routes = new Set(snapshot.routes.map((route) => route.replace(/\{\w+\}/g, '{}')));
+// Every tool and resource must call a route the app serves. src/app/contract.json lists the
+// routes of apps/web/src/app/api/wg/**/route.ts (scripts/app-contract.mjs).
 
 const PLACEHOLDER = '<id>';
 
@@ -18,12 +16,12 @@ function toEndpoint(method: string, scope: 'wg' | 'account' | undefined, path: s
   return `${method} ${['/api/wg', ...base, ...segments].filter(Boolean).join('/')}`;
 }
 
-const placeholder = new Proxy({}, { get: () => PLACEHOLDER });
-
 // App routes no tool or resource calls, each with the reason. A new app route must either get a
 // tool or an entry here, and an entry for a route that is now exposed or gone fails the test.
 const INTENTIONALLY_UNEXPOSED: Record<string, string> = {
   'DELETE /api/wg/{}': 'deleting a flat is irreversible and stays in the app',
+  'PATCH /api/wg/{}/calendar-subscription':
+    'a new feed URL comes from calendar_feed_revoke and calendar_feed_create',
   'DELETE /api/wg/{}/recurring-expenses/{}':
     'duplicate of the collection route recurring_delete uses',
   'GET /api/wg/{}/changes':
@@ -40,18 +38,15 @@ const INTENTIONALLY_UNEXPOSED: Record<string, string> = {
 
 const toolEndpoints = TOOL_DEFS.map((tool) => ({
   name: tool.name,
-  endpoint: toEndpoint(tool.method, tool.scope, tool.path(placeholder)),
+  endpoint: appRoute(tool.route, tool.scope),
 }));
-const resourceEndpoints = [
-  ...RESOURCE_DEFS.map((def) => toEndpoint('GET', def.scope, def.path)),
-  ...RESOURCE_TEMPLATE_DEFS.map((def) => toEndpoint('GET', undefined, def.path(PLACEHOLDER))),
-];
+const resourceEndpoints = [...RESOURCE_DEFS.map((def) => toEndpoint('GET', def.scope, def.path))];
 
 it('maps every tool to a route the app serves', () => {
   expect(toolEndpoints.filter(({ endpoint }) => !routes.has(endpoint))).toEqual([]);
 });
 
-it('maps every resource and resource template to a GET route the app serves', () => {
+it('maps every resource to a GET route the app serves', () => {
   expect(resourceEndpoints.filter((endpoint) => !routes.has(endpoint))).toEqual([]);
 });
 
@@ -79,10 +74,7 @@ it('only promises error codes on the allowlist', () => {
   const unknownCodes = TOOL_DEFS.flatMap((tool) =>
     [...tool.description.matchAll(/\b[a-z]+(?:_[a-z]+)+\b/g)]
       .map((match) => match[0])
-      .filter(
-        (word) =>
-          !SAFE_UPSTREAM_CODES.has(word) && !toolNames.has(word) && !NOT_ERROR_CODES.has(word),
-      )
+      .filter((word) => !SAFE_CODES.has(word) && !toolNames.has(word) && !NOT_ERROR_CODES.has(word))
       .map((word) => `${tool.name}:${word}`),
   );
   expect(unknownCodes).toEqual([]);

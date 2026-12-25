@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineTool } from './types.js';
+import { defineTool } from './define.js';
 
 const exportSection = z.enum([
   'members',
@@ -20,39 +20,46 @@ const exportSection = z.enum([
 
 export const overviewTools = [
   defineTool({
-    name: 'wg_list',
+    name: 'flat_list',
     title: 'List your flats',
     description:
-      'Lists every flat the signed-in account is an active member of, each with id, name, share code (code) and your memberId in it. Use it first when the account belongs to several flats, then pass the chosen code as wgCode to every flat-scoped tool; wg_list and wg_create work on the account and take no wgCode. To see the members and details of one flat, call wg_overview instead. Read-only.',
-    method: 'GET',
+      "List the flats the account is an active member of, with the caller's memberId in each. Use it when the account may have several flats and pass the code of the wanted one as wgCode to other tools. For the members of one flat use flat_get.",
+    route: 'GET /mine',
+    output: z.looseObject({
+      wgs: z.array(
+        z.looseObject({ id: z.string(), name: z.string(), code: z.string(), memberId: z.string() }),
+      ),
+    }),
     input: z.strictObject({}),
-    path: () => ['mine'],
     scope: 'account',
   }),
   defineTool({
-    name: 'wg_overview',
-    title: 'Flat overview',
+    name: 'flat_get',
+    title: 'Get flat and members',
     description:
-      'Returns the manifest of the connected flat: wg (id, name, shareCode, createdAt), members (id, name, color) and currentMember (your memberId and name). Call it at the start of a task to resolve member names to the member ids that all other tools take. For balances, spending and open items use dashboard_get; to list the other flats of the account use wg_list. Read-only; any member may call it.',
-    method: 'GET',
+      "Get the flat, its members with their ids, and the caller's own member id (currentMember.memberId). Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked; member_list shows who is active. For balances and open items use flat_summary.",
+    route: 'GET /',
+    output: z.looseObject({
+      wg: z.looseObject({ id: z.string(), name: z.string(), shareCode: z.string() }),
+      members: z.array(z.looseObject({ id: z.string(), name: z.string() })),
+      currentMember: z.looseObject({ memberId: z.string(), name: z.string() }),
+    }),
     input: z.strictObject({}),
-    path: () => [],
   }),
   defineTool({
-    name: 'dashboard_get',
-    title: 'Read the dashboard',
+    name: 'flat_summary',
+    title: 'Get flat dashboard',
     description:
-      'Returns the compact overall picture of the flat in one call: balances, spendByDay, spending totals in cents (per currency in totalSpendByCurrency, weekSpendByCurrency, monthSpendByCurrency), openShoppingCount, openShoppingTop, dueChores, activity, latestAnnouncement, myOpenAnnouncements, dueRecurringExpenses, absentMembers and wgHealth setup state. Use it for a quick status check; for full lists use the dedicated tools such as expenses_list, shopping_list or chores_list, and for the event history use activity_get. Read-only; limited to 60 reads per minute per member (error rate_limited).',
-    method: 'GET',
+      "Get balances, spending, shopping and chores at a glance; use expense_list, shopping_list or chore_list for full lists. balanceCents is each member's net per currency (positive: is owed), not who owes whom; paidCents minus owedCents is not that net. dueChores holds every chore, so check its overdue flag.",
+    route: 'GET /dashboard',
     input: z.strictObject({}),
-    path: () => ['dashboard'],
   }),
   defineTool({
-    name: 'activity_get',
-    title: 'Read the activity feed',
+    name: 'activity_list',
+    title: 'List recent activity',
     description:
-      'Returns the newest timeline entries of the flat, 80 by default and up to 320 with limit, plus active reminders. Timeline entries cover expenses, shopping, announcements, chore completions, recurring costs, absences and audit events. Reminders (kind, title, detail, href; top 6, independent of limit) cover open shopping items, overdue chores and open announcements. Use it to see what happened recently and who did it. There are no filters and no cursor; for older history use export_get, for current totals and balances use dashboard_get. Read-only; any member of the connected flat may call it.',
-    method: 'GET',
+      'List recent events in the flat, plus up to 6 reminders about chores, posts and shopping left open too long. Use it to see what happened and who did it; use flat_summary for balances and totals. It has no filters or cursor; for older history use flat_export.',
+    route: 'GET /activity',
     input: z.strictObject({
       limit: z
         .number()
@@ -61,47 +68,44 @@ export const overviewTools = [
         .max(320)
         .optional()
         .describe(
-          'Number of timeline entries to return, from 80 to 320; reminders are not counted. Values below 80 are rejected, because the app raises them to 80 anyway. Omit for the default of 80.',
+          'How many of the newest timeline entries to return; omit for 80. Reminders are not counted.',
         ),
     }),
-    path: () => ['activity'],
-    query: (input) => ({ limit: input.limit }),
   }),
   defineTool({
-    name: 'export_get',
+    name: 'flat_export',
     title: 'Export flat data',
     description:
-      'Exports the stored data of the flat for backup or analysis. With format json (default) it returns the requested sections, or all of them when sections is omitted; with format csv it returns exactly one section (expenses when omitted) as { contentType, content }. Members are never paged; limit and offset page every other section. Use the specific list tools for everyday reads and this one only for bulk dumps. Read-only; limited to 20 exports per hour per member (error rate_limited).',
-    method: 'GET',
+      "Export the flat's stored data, as JSON with any sections or as CSV with exactly one. Use it for backups or bulk analysis; for everyday reads use the list tools such as expense_list. CSV arrives as text in content, with amounts in currency units rather than cents.",
+    route: 'GET /export',
     input: z
       .strictObject({
         format: z
           .enum(['json', 'csv'])
           .default('json')
-          .describe('Output format. json can hold several sections, csv exactly one.'),
+          .describe('json can hold several sections, csv exactly one.'),
         section: exportSection
           .optional()
-          .describe('Only for format csv: the one section to export. Defaults to expenses.'),
+          .describe('The section for format csv; omit for expenses.'),
         sections: z
           .array(exportSection)
           .min(1)
           .optional()
-          .describe('Only for format json: the sections to include. Omit to export all sections.'),
+          .describe('The sections for format json; omit for all of them.'),
         limit: z
           .number()
           .int()
           .min(1)
           .max(100_000)
           .optional()
-          .describe(
-            'Maximum rows per section. Omit to return all rows. Members are never limited.',
-          ),
+          .describe('Maximum rows per section, members excepted; omit for all rows.'),
         offset: z
           .number()
           .int()
           .min(0)
+          .max(10_000_000)
           .optional()
-          .describe('Rows to skip per section, for paging together with limit. Defaults to 0.'),
+          .describe('Rows to skip in each section except members; omit to start at the first.'),
       })
       .refine(
         // The app ignores the parameter that does not belong to the format; refuse it instead.
@@ -112,7 +116,6 @@ export const overviewTools = [
             'Pass sections with format json and section with format csv, not the other way round.',
         },
       ),
-    path: () => ['export'],
     query: (input) => ({
       format: input.format,
       ...(input.format === 'csv'
@@ -120,6 +123,39 @@ export const overviewTools = [
         : { sections: input.sections?.join(',') }),
       limit: input.limit,
       offset: input.offset,
+    }),
+  }),
+  defineTool({
+    name: 'flat_create',
+    title: 'Create a flat',
+    description:
+      'Create a new flat with the caller as its first member and admin. Use flat_list to see existing flats and flat_update to rename one. Pass the returned wg.shareCode as wgCode to work in the new flat. People cannot join with that code; invite them with invite_create or invite_email.',
+    route: 'POST /',
+    scope: 'account',
+    input: z.strictObject({
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .describe('Name of the new flat, for example "Elm Street 4".'),
+      creatorName: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .describe("The caller's name inside this flat, shown to flatmates."),
+    }),
+  }),
+  defineTool({
+    name: 'flat_update',
+    title: 'Rename flat (admin)',
+    description:
+      'Rename the flat; no other setting can be changed with this tool. Admins only. Flatmates see the new name without being notified, and renaming back undoes it. To move a member out use member_update; to start another flat use flat_create.',
+    route: 'PATCH /',
+    idempotent: true,
+    input: z.strictObject({
+      name: z.string().trim().min(1).max(100).describe('New name of the flat.'),
     }),
   }),
 ];

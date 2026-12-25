@@ -1,8 +1,7 @@
 import type { Client } from '@modelcontextprotocol/client';
 import { expect, it, vi } from 'vitest';
-import type { WgRequest } from '../src/manawg-client.js';
-import { buildServer } from '../src/server.js';
-import { TOOL_DEFS } from '../src/tools/registry.js';
+import type { WgRequest } from '../src/app/client.js';
+import { buildServer } from '../src/server/build.js';
 import { connectClient, useCleanup } from './helpers/app.js';
 
 // Input rules the app enforces. The MCP must reject these calls itself, before any request, and
@@ -18,9 +17,9 @@ const send = (client: Client, name: string, args: Record<string, unknown>) =>
 
 async function connect({ allowDestructive = true } = {}) {
   const fake = { call: vi.fn().mockResolvedValue({}) };
-  // The cancel signal is plumbing, not part of the request shape the app sees.
+  // The cancel signal and the replay flag steer the client; the app sees neither.
   const server = buildServer(
-    { call: ({ signal: _signal, ...request }: WgRequest) => fake.call(request) },
+    { call: ({ signal: _signal, replay: _replay, ...request }: WgRequest) => fake.call(request) },
     { allowDestructive },
   );
   const client = await connectClient(server, 'contracts');
@@ -35,7 +34,7 @@ const OTHER = '00000000-0000-4000-8000-000000000003';
 const MEMBER_THREE = '00000000-0000-4000-8000-000000000004';
 
 it.each([
-  ['wg_create', { name: 'WG', creatorName: 'a'.repeat(81) }],
+  ['flat_create', { name: 'WG', creatorName: 'a'.repeat(81) }],
   [
     'expense_create',
     { amountCents: 1000, description: 'x', splits: [split], recurringExpenseId: ID },
@@ -45,36 +44,30 @@ it.each([
   ['chore_create', { title: 'Bad', recurrenceType: 'weekly' }],
   ['chore_create', { title: 'Bad', intervalMonths: 2 }],
   ['chat_send', { body: 'hi', mentionMemberIds: Array.from({ length: 21 }, () => ID) }],
-  ['inventory_consume', { id: ID, delta: 0 }],
-  ['inventory_consume', { id: ID, delta: -1.5 }],
-  ['wg_update', {}],
-  ['wg_update', { name: 'WG', joiningEnabled: false }],
-  ['wg_update', { name: 'a'.repeat(101) }],
+  ['supply_consume', { id: ID, delta: 0 }],
+  ['supply_consume', { id: ID, delta: -1.5 }],
+  ['flat_update', {}],
+  ['flat_update', { name: 'WG', joiningEnabled: false }],
+  ['flat_update', { name: 'a'.repeat(101) }],
   ['chat_send', {}],
   ['chat_send', { body: 'hi', imageUrl: 'https://example.test/a.png' }],
   ['expense_update', { id: ID, currency: 'CHF' }],
-  ['inventory_add', { name: 'Soap', quantity: 1.005 }],
-  ['inventory_add', { name: 'Soap', threshold: 10_000 }],
-  ['inventory_update', { id: ID, quantityDelta: 0.001 }],
-  ['inventory_update', { id: ID, quantity: 1, expectedQuantity: 1.234, expectedUpdatedAt: NOW }],
-  ['notifications_update', { notifyStatementEmail: 'yes' }],
-  ['export_get', { sections: ['nonsense'] }],
-  ['export_get', { format: 'csv', sections: ['members'] }],
-  ['export_get', { section: 'members' }],
-  ['events_list', { from: NOW }],
-  ['events_list', { to: NOW }],
+  ['supply_add', { name: 'Soap', quantity: 1.005 }],
+  ['supply_add', { name: 'Soap', threshold: 10_000 }],
+  ['supply_update', { id: ID, quantityDelta: 0.001 }],
+  ['supply_update', { id: ID, quantity: 1, expectedQuantity: 1.234, expectedUpdatedAt: NOW }],
+  ['notification_settings_update', { notifyStatementEmail: 'yes' }],
+  ['flat_export', { sections: ['nonsense'] }],
+  ['flat_export', { format: 'csv', sections: ['members'] }],
+  ['flat_export', { section: 'members' }],
+  ['event_list', { from: NOW }],
+  ['event_list', { to: NOW }],
   ['event_create', { title: 'Party', startsAt: '0026-01-01T00:00:00Z' }],
   ['event_create', { title: 'Party', startsAt: '20266-01-01T00:00:00Z' }],
-  [
-    'event_occurrence_change',
-    { id: ID, occurrenceStartsAt: NOW, action: 'cancel', expectedUpdatedAt: NOW },
-  ],
-  [
-    'event_occurrence_change',
-    { id: ID, occurrenceStartsAt: NOW, action: 'cancel', title: 'Moved' },
-  ],
-  ['note_update', { id: ID }],
-  ['note_update', { id: ID, expectedUpdatedAt: NOW }],
+  ['event_occurrence_cancel', { id: ID, occurrenceStartsAt: NOW, expectedUpdatedAt: NOW }],
+  ['event_occurrence_update', { id: ID, occurrenceStartsAt: NOW }],
+  ['post_update', { id: ID }],
+  ['post_update', { id: ID, expectedUpdatedAt: NOW }],
   ['chore_create', { title: 'Bad', intervalDays: 61, recurrenceType: 'months' }],
   ['chore_create', { title: 'Bad', scheduleMode: 'weekly' }],
   ['chore_create', { title: 'Bad', effort: 4 }],
@@ -83,8 +76,8 @@ it.each([
   ['chore_update', { id: ID, effort: 1.5 }],
   ['chore_skip', { id: ID }],
   ['chore_skip', { id: ID, expectedNextDueAt: NOW }],
-  ['notifications_update', { notifyChatLevel: 'some' }],
-  ['notifications_update', { choreReminderLeadDays: 2 }],
+  ['notification_settings_update', { notifyChatLevel: 'some' }],
+  ['notification_settings_update', { choreReminderLeadDays: 2 }],
   ['expense_create', { amountCents: 1000, description: 'x' }],
   [
     'expense_create',
@@ -125,15 +118,15 @@ it.each([
       currency: 'CHF',
     },
   ],
-  ['chat_messages', { before: NOW }],
-  ['activity_get', { limit: 79 }],
-  ['activity_get', { limit: 321 }],
+  ['chat_list', { before: NOW }],
+  ['activity_list', { limit: 79 }],
+  ['activity_list', { limit: 321 }],
   ['import_preview', { source: 'bogus_csv', payload: 'x' }],
   ['shopping_update', { id: ID }],
-  ['inventory_update', { id: ID }],
-  ['inventory_update', { id: ID, wgCode: 'K7Q2M9XD' }],
-  ['inventory_update', { id: ID, quantity: 1, expectedQuantity: 2 }],
-  ['inventory_update', { id: ID, quantity: 1, expectedUpdatedAt: NOW }],
+  ['supply_update', { id: ID }],
+  ['supply_update', { id: ID, wgCode: 'K7Q2M9XD' }],
+  ['supply_update', { id: ID, quantity: 1, expectedQuantity: 2 }],
+  ['supply_update', { id: ID, quantity: 1, expectedUpdatedAt: NOW }],
   ['recurring_update', { id: ID }],
   ['recurring_update', { id: ID, expectedNextDueAt: NOW, wgCode: 'K7Q2M9XD' }],
 ])('refuses %s locally when the app would reject %j', async (name, args) => {
@@ -145,42 +138,10 @@ it.each([
   expect(fake.call).not.toHaveBeenCalled();
 });
 
-it('lists destructive tools only when allowed', async () => {
-  const listed = async (allowDestructive: boolean) => {
-    const { client } = await connect({ allowDestructive });
-    return (await client.listTools()).tools;
-  };
-  const [guarded, unguarded] = [await listed(false), await listed(true)];
-  const guardedNames = guarded.map((tool) => tool.name);
-  const hidden = unguarded.filter((tool) => !guardedNames.includes(tool.name));
-
-  expect(guardedNames).not.toEqual(
-    expect.arrayContaining(['expense_delete', 'reminder_send', 'cash_payment_void']),
-  );
-  expect(guarded.filter((tool) => tool.annotations?.destructiveHint)).toEqual([]);
-  expect(hidden.map((tool) => tool.name).sort()).toEqual(
-    TOOL_DEFS.filter((tool) => tool.gate)
-      .map((tool) => tool.name)
-      .sort(),
-  );
-  expect(hidden.every((tool) => tool.annotations?.destructiveHint)).toBe(true);
-});
-
-// It mails a join link to any address: one injected instruction must not reach an outsider.
-it('registers invite_email only with MANAWG_ALLOW_DESTRUCTIVE', async () => {
-  const names = async (allowDestructive: boolean) => {
-    const { client } = await connect({ allowDestructive });
-    return (await client.listTools()).tools.map((tool) => tool.name);
-  };
-
-  expect(await names(false)).not.toContain('invite_email');
-  expect(await names(true)).toContain('invite_email');
-});
-
 it('sends the export sections as one comma-separated query value', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'export_get', { sections: ['choreCompletions', 'inventory'] });
+  await send(client, 'flat_export', { sections: ['choreCompletions', 'inventory'] });
 
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'GET',
@@ -198,6 +159,47 @@ it('sends null to clear optional event fields', async () => {
     method: 'PATCH',
     path: ['events', ID],
     body: { endsAt: null, location: null },
+  });
+});
+
+it('tells the app which occurrence change a tool means', async () => {
+  const { client, fake } = await connect();
+
+  await send(client, 'event_occurrence_cancel', { id: ID, occurrenceStartsAt: NOW });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['events', ID, 'occurrence'],
+    body: { action: 'cancel', occurrenceStartsAt: NOW },
+  });
+
+  await send(client, 'event_occurrence_update', {
+    id: ID,
+    occurrenceStartsAt: NOW,
+    title: 'Moved',
+    startsAt: NOW,
+  });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['events', ID, 'occurrence'],
+    body: { action: 'detach', occurrenceStartsAt: NOW, title: 'Moved', startsAt: NOW },
+  });
+});
+
+it('posts a swap request when post_create names a chore', async () => {
+  const { client, fake } = await connect();
+
+  await send(client, 'post_create', { content: 'Can someone take it?', choreId: ID });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['announcements'],
+    body: { content: 'Can someone take it?', kind: 'request', choreId: ID, source: 'chore_swap' },
+  });
+
+  await send(client, 'post_create', { content: 'Party on Friday' });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'POST',
+    path: ['announcements'],
+    body: { content: 'Party on Friday', kind: 'info' },
   });
 });
 
@@ -235,10 +237,10 @@ it('sends the recurrence of a monthly chore', async () => {
   );
 });
 
-it('sends only the name the app accepts for wg_update', async () => {
+it('sends only the name the app accepts for flat_update', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'wg_update', { name: '  Sonnen-WG ' });
+  await send(client, 'flat_update', { name: '  Sonnen-WG ' });
 
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'PATCH',
@@ -262,14 +264,14 @@ it('trims the chat_send body and forwards replyToMessageId', async () => {
 it('accepts two-decimal inventory quantities like the app', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'inventory_add', { name: 'Milk', quantity: 1.25, threshold: 0.5 });
+  await send(client, 'supply_add', { name: 'Milk', quantity: 1.25, threshold: 0.5 });
   expect(fake.call).toHaveBeenLastCalledWith(
     expect.objectContaining({
       body: expect.objectContaining({ quantity: 1.25, threshold: 0.5 }),
     }),
   );
 
-  await send(client, 'inventory_update', {
+  await send(client, 'supply_update', {
     id: ID,
     quantity: 2.5,
     expectedQuantity: 1.25,
@@ -291,7 +293,7 @@ it('accepts two-decimal inventory quantities like the app', async () => {
 it('sends the notification flags it is given', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'notifications_update', { notifyStatementEmail: false });
+  await send(client, 'notification_settings_update', { notifyStatementEmail: false });
 
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'PATCH',
@@ -300,11 +302,11 @@ it('sends the notification flags it is given', async () => {
   });
 });
 
-it('widens a bare-date events_list "to" to the end of that day', async () => {
+it('widens a bare-date event_list "to" to the end of that day', async () => {
   const { client, fake } = await connect();
 
   await client.callTool({
-    name: 'events_list',
+    name: 'event_list',
     arguments: { from: '2026-11-01', to: '2026-11-30' },
   });
   expect(fake.call).toHaveBeenLastCalledWith({
@@ -314,7 +316,7 @@ it('widens a bare-date events_list "to" to the end of that day', async () => {
   });
 
   await client.callTool({
-    name: 'events_list',
+    name: 'event_list',
     arguments: { from: '2026-11-01T00:00:00Z', to: '2026-11-30T12:00:00+01:00' },
   });
   expect(fake.call).toHaveBeenLastCalledWith({
@@ -366,10 +368,10 @@ it('forwards the offset flag of preview splits to settlement_commit', async () =
   });
 });
 
-it('pages chat_messages with beforeId and limit', async () => {
+it('pages chat_list with beforeId and limit', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'chat_messages', { beforeId: ID, limit: 20 });
+  await send(client, 'chat_list', { beforeId: ID, limit: 20 });
 
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'GET',
@@ -378,10 +380,10 @@ it('pages chat_messages with beforeId and limit', async () => {
   });
 });
 
-it('passes the activity_get limit through', async () => {
+it('passes the activity_list limit through', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'activity_get', { limit: 200 });
+  await send(client, 'activity_list', { limit: 200 });
 
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'GET',
@@ -447,21 +449,21 @@ it('keeps the id of fixed-cost, supply and shopping calls where the app reads it
     body: { paused: true, expectedNextDueAt: NOW },
   });
 
-  await send(client, 'inventory_consume', { id: ID, delta: -2 });
+  await send(client, 'supply_consume', { id: ID, delta: -2 });
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'POST',
     path: ['inventory', ID, 'consume'],
     body: { delta: -2 },
   });
 
-  await send(client, 'inventory_update', { id: ID, quantityDelta: 3 });
+  await send(client, 'supply_update', { id: ID, quantityDelta: 3 });
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'PATCH',
     path: ['inventory', ID],
     body: { quantityDelta: 3 },
   });
 
-  await send(client, 'shopping_set_bought', {
+  await send(client, 'shopping_update', {
     id: ID,
     bought: true,
     expectedUpdatedAt: NOW,
@@ -486,18 +488,19 @@ it('keeps the id of fixed-cost, supply and shopping calls where the app reads it
   });
 });
 
-it('pages expenses_list over the full list the app returns', async () => {
+it('pages expense_list over the full list the app returns', async () => {
   const { client, fake } = await connect();
   const expenses = Array.from({ length: 5 }, (_, index) => ({ id: `e${index}` }));
   fake.call.mockResolvedValueOnce({ expenses, payments: [] });
 
-  const result = await send(client, 'expenses_list', { limit: 2, offset: 1 });
+  const result = await send(client, 'expense_list', { limit: 2, offset: 1 });
 
   expect(result.structuredContent).toEqual({
     expenses: expenses.slice(1, 3),
     payments: [],
     total: 5,
     hasMore: true,
+    nextOffset: 3,
   });
 });
 
@@ -540,10 +543,10 @@ it('skips a chore round with the expected occurrence in the body', async () => {
   });
 });
 
-it('sends the chat level and chore reminder lead of notifications_update', async () => {
+it('sends the chat level and chore reminder lead of notification_settings_update', async () => {
   const { client, fake } = await connect();
 
-  await send(client, 'notifications_update', {
+  await send(client, 'notification_settings_update', {
     notifyChatLevel: 'mentions',
     choreReminderLeadDays: 1,
   });

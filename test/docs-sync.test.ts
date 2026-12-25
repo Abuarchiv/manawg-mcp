@@ -1,73 +1,77 @@
 import { readFileSync } from 'node:fs';
-import { expect, it, vi } from 'vitest';
-import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server.js';
-import { TOOL_DEFS } from '../src/tools/registry.js';
-import { TOOLSET_NAMES } from '../src/toolsets.js';
-import { connectClient, useCleanup } from './helpers/app.js';
+import { expect, it } from 'vitest';
+import { SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server/build.js';
+import { toolEffect } from '../src/tools/define.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
+import { TOOLSET_NAMES, type ToolsetName } from '../src/tools/toolsets.js';
 
-const later = useCleanup();
+const text = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
 // The MCP Registry entry is published from server.json; a release that bumps only package.json
 // would leave the registry on the old version, and the listing must match what `initialize` sends.
 it('server.json carries the package version and what the server advertises', () => {
-  const read = (file: string) =>
-    JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
-  const entry = read('server.json');
-  expect(entry.version).toBe(read('package.json').version);
+  const entry = JSON.parse(text('server.json'));
+  expect(entry.version).toBe(JSON.parse(text('package.json')).version);
   expect(entry.description).toBe(SERVER_DESCRIPTION);
   expect(entry.icons).toEqual(SERVER_ICONS);
 });
 
-// Tool counts, titles and the Kind column in the docs are written by hand; a new, renamed or
-// re-gated tool must show up there.
-it('docs list every tool with its kind and quote the right counts', async () => {
-  const text = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-  const tools = text('docs/tools.md');
-  const server = buildServer({ call: vi.fn() }, { allowDestructive: true });
-  const client = await connectClient(server, 'docs');
-  later(() => client.close());
-  later(() => server.close());
-  const listed = (await client.listTools()).tools;
-  const kindOf = (annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } = {}) =>
-    annotations.destructiveHint ? 'destructive' : annotations.readOnlyHint ? 'read' : 'write';
-  const documented = new Map(
-    [...tools.matchAll(/^\| `(\w+)` \|.*\| (read|write|destructive)(?: †)? \|$/gm)].map((row) => [
-      row[1],
-      row[2],
-    ]),
-  );
-  const destructive = TOOL_DEFS.filter((tool) => tool.gate).length;
+const GROUP_TITLES: Record<ToolsetName, string> = {
+  overview: 'Overview',
+  members: 'Members and invites',
+  money: 'Money',
+  recurring: 'Recurring costs',
+  shopping: 'Shopping list',
+  supplies: 'Supplies',
+  chores: 'Chores',
+  posts: 'Noticeboard',
+  chat: 'Chat',
+  calendar: 'Calendar',
+};
 
-  expect(Object.fromEntries(documented)).toEqual(
-    Object.fromEntries(listed.map((tool) => [tool.name, kindOf(tool.annotations)])),
-  );
-  const titles = new Map(
-    [...tools.matchAll(/^\| `(\w+)` \| (.+?) \| (?:read|write|destructive)/gm)].map((row) => [
-      row[1],
-      row[2],
-    ]),
-  );
-  expect(Object.fromEntries(titles)).toEqual(
-    Object.fromEntries(TOOL_DEFS.map((tool) => [tool.name, tool.title])),
-  );
-  expect(tools).toContain(`exposes: ${TOOL_DEFS.length} tools`);
-  expect(tools).toContain(`(${destructive} tools)`);
-  expect(tools).toContain(`it exposes ${TOOL_DEFS.length - destructive} tools`);
-  expect(text('README.md')).toContain(`The full list of ${TOOL_DEFS.length} tools`);
-  expect(text('README.md')).toContain(`all ${destructive} destructive tools`);
+function toolTables(): string {
+  const asking = TOOL_DEFS.filter((tool) => tool.confirm).length;
+  const groups = TOOLSET_NAMES.map((group) => {
+    const rows = TOOL_DEFS.filter((tool) => tool.toolset === group).map(
+      (tool) =>
+        `| \`${tool.name}\` | ${tool.title} | ${toolEffect(tool)}${tool.confirm ? ' †' : ''} |`,
+    );
+    return [
+      `### ${GROUP_TITLES[group]} (\`${group}\`)`,
+      '',
+      '| Tool | What it does | Effect |',
+      '| --- | --- | --- |',
+      ...rows,
+    ].join('\n');
+  });
+  return [
+    `${TOOL_DEFS.length} tools in ${TOOLSET_NAMES.length} groups. Effect is what a call does to the`,
+    `flat's data. † Asks first: the server asks the user to confirm through the client (${asking} tools).`,
+    ...groups.map((group) => `\n${group}`),
+  ].join('\n');
+}
+
+it('docs/tools.md lists every tool as the server defines it', async () => {
+  const start =
+    '<!-- Generated from src/tools by test/docs-sync.test.ts: run `pnpm test -u` after changing a tool. -->';
+  const end = '<!-- End of generated tools. -->';
+  const doc = text('docs/tools.md');
+  const generated = `${doc.slice(0, doc.indexOf(start) + start.length)}\n\n${toolTables()}\n\n${doc.slice(doc.indexOf(end))}`;
+
+  await expect(generated).toMatchFileSnapshot('../docs/tools.md');
 });
 
-it('docs name every MANAWG_TOOLSETS group', () => {
-  const tools = readFileSync(new URL('../docs/tools.md', import.meta.url), 'utf8');
-  const table = tools.slice(tools.indexOf('| Group | Sections above |'));
-  const documented = [...table.matchAll(/^\| `(\w+)` \|/gm)].map((row) => row[1]);
-  expect(documented.slice(0, TOOLSET_NAMES.length)).toEqual(TOOLSET_NAMES);
-  expect(table.split('\n\n')[0].match(/^\| `/gm)).toHaveLength(TOOLSET_NAMES.length);
+it('README quotes the tool counts', () => {
+  const readme = text('README.md');
+  expect(readme).toContain(`The full list of ${TOOL_DEFS.length} tools`);
+  expect(readme).toContain(`(${TOOL_DEFS.filter((tool) => tool.confirm).length} tools)`);
 });
 
 it('lists every MANAWG_TOOLSETS group in the self-hosting reference', () => {
-  const hosting = readFileSync(new URL('../docs/self-hosting.md', import.meta.url), 'utf8');
-  const row = hosting.split('\n').find((line) => line.startsWith('| `MANAWG_TOOLSETS` |')) ?? '';
+  const row =
+    text('docs/self-hosting.md')
+      .split('\n')
+      .find((line) => line.startsWith('| `MANAWG_TOOLSETS` |')) ?? '';
   const groups = row.slice(row.indexOf('Groups:'));
 
   expect([...groups.matchAll(/`(\w+)`/g)].map((match) => match[1])).toEqual(TOOLSET_NAMES);

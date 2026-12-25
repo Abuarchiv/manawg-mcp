@@ -25,21 +25,31 @@ pnpm build
 
 Tests, lint, typecheck and `pnpm smoke` need no credentials. Smoke starts the built server with
 placeholder configuration only, ignores your shell environment and env file, and checks the
-advertised tools, resources and prompts against the registries in `dist/`, once without and once
-with `MANAWG_ALLOW_DESTRUCTIVE`. Run `pnpm build` first. `pnpm live-check` talks to a real ManaWG
+advertised tools, resources and prompts against the registries in `dist/`. Run `pnpm build`
+first. `pnpm live-check` talks to a real ManaWG
 instance and needs the env file described in the
 [self-hosting guide](docs/self-hosting.md#local-setup).
 
 ## Rules for changes
 
 - **Follow the app's API.** A tool calls exactly one app route with the body the route accepts.
-  When the app changes a route, update the tool, its input schema and `test/fixtures/app-routes.json`
-  together.
-- **Destructive tools stay gated.** Anything that deletes or cannot be undone registers only with
-  `MANAWG_ALLOW_DESTRUCTIVE=1` and carries `destructiveHint`.
-- **No upstream text in errors.** A failure maps to a code from the allowlist in `src/errors.ts`,
-  or to a status-derived code such as `upstream_http_<status>`. Only `validation_errors` carries a
-  truncated detail.
+  When the app changes, regenerate `src/app/contract.json` with
+  `node scripts/app-contract.mjs <path-to-manawg-app>` and update the affected tools with it.
+  A weekly workflow runs the same script with `--check` against the app's `main` and fails when
+  the file is out of date.
+- **Name and describe tools the same way.** Names are `noun_verb` (`expense_create`,
+  `chore_list`); one tool per app route. A description says what the tool does, when to use it
+  instead of its sibling, and what it changes or notifies, in at most about 350 characters, with
+  no error catalogue and no list of returned fields. Set `effect` when the HTTP method does not say
+  what the call does (a `POST` that updates or deletes); the annotations follow from it.
+- **Ask before what cannot be undone.** A tool that deletes, voids or revokes access, or whose
+  purpose is to push or email someone (a reminder, an invitation), gets a `confirm` question; the
+  server asks the user through the client before it runs.
+- **Keep the docs generated.** The tool tables in [docs/tools.md](docs/tools.md) come from the
+  code: after changing a tool, run `pnpm test -u` and commit the updated file.
+- **No upstream text in errors.** A failure maps to an error code the app's source contains
+  (`src/app/contract.json`) or one the server raises itself (`src/app/errors.ts`), or to a
+  status-derived code such as `upstream_http_<status>`. Nothing else from an error body is passed on.
 - **Changelog.** Note user-visible changes under the unreleased version in
   [CHANGELOG.md](CHANGELOG.md).
 
@@ -57,11 +67,14 @@ topic.
 1. Move the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under a `## X.Y.Z (date)` heading
    and set the same version in `package.json` and `server.json`.
 2. Push the tag `vX.Y.Z`. The release workflow refuses a tag that disagrees with those files or
-   has no changelog section, runs lint, typecheck, tests, build and smoke, then publishes the
-   multi-arch image to GHCR and creates the GitHub Release with the changelog section as notes.
+   has no changelog section or is not on `main`, runs lint, typecheck, tests, build and smoke,
+   then publishes the multi-arch image to GHCR with a provenance attestation and creates the
+   GitHub Release with the changelog section as notes.
    A prerelease tag (`vX.Y.Z-rc.1`) does not move the `latest` image tag and is marked as a
    prerelease.
-3. Publishing to the MCP Registry is a separate manual step.
+3. A final job publishes `server.json` to the MCP Registry with the DNS key of `manawg.com`, kept as
+   the `MCP_PRIVATE_KEY` secret of the `mcp-registry` environment. Prereleases are not published
+   there.
 
 ## Licence
 

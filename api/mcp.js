@@ -1,4 +1,4 @@
-// Vercel Function: every path is rewritten here (vercel.json); routing happens in src/http.ts.
+// Vercel Function: every path is rewritten here (vercel.json); routing happens in src/http/handler.ts.
 import { handleRequest } from '../dist/vercel.js';
 
 export const GET = handleRequest;

@@ -6,15 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import type { McpServer } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { afterEach } from 'vitest';
-import { createSessionController } from '../../src/auth.js';
+import { bearerCredentials, createManaWgClient, sessionCredentials } from '../../src/app/client.js';
+import { createSessionController } from '../../src/auth/session.js';
 import type { AppConfig, SupabaseAuthConfig } from '../../src/config.js';
-import {
-  bearerCredentials,
-  createManaWgClient,
-  sessionCredentials,
-} from '../../src/manawg-client.js';
-import { buildServer } from '../../src/server.js';
+import { buildServer } from '../../src/server/build.js';
 
 export const MEMBER_A = '00000000-0000-4000-8000-00000000000a';
 export const MEMBER_B = '00000000-0000-4000-8000-00000000000b';
@@ -401,11 +398,18 @@ export type HarnessOptions = {
   wgs?: string[];
 };
 
-/** Connects an MCP client to `server` over an in-memory transport. */
+/**
+ * Connects an MCP client on protocol 2026-07-28 to `server` over an in-memory transport, served
+ * the way `serveStdio` serves the real process.
+ */
 export async function connectClient(server: McpServer, name: string): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name, version: '0.0.0' });
-  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+  serveStdio(() => server, { transport: serverTransport });
+  const client = new Client(
+    { name, version: '0.0.0' },
+    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
+  );
+  await client.connect(clientTransport);
   return client;
 }
 
@@ -445,6 +449,7 @@ async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
   const auth: SupabaseAuthConfig = {
     mode: 'session',
     url: app.origin,
+    appUrl: app.origin,
     publishableKey: 'sb_publishable_test',
     email: 'ada@example.test',
     password: 'pw',

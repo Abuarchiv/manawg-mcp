@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { DEFAULT_TIMEOUT_MS, type SupabaseAuthConfig } from './config.js';
+import { errorMessage, ManaWgError } from '../app/errors.js';
+import { DEFAULT_TIMEOUT_MS, type SupabaseAuthConfig } from '../config.js';
 
 /** Cookie format of `@supabase/ssr`: `base64-<base64url(JSON)>`, chunked at this many characters. */
 export const MAX_CHUNK_SIZE = 3180;
@@ -161,7 +163,19 @@ function sessionAfterSetCookies(
   return next;
 }
 
-const authFailed = (cause: unknown): Error => new Error('auth_failed', { cause });
+/**
+ * Which configured account a cached session belongs to, stored with it: a cache left behind by
+ * another email or refresh token, or another Supabase project, is never used.
+ */
+export function sessionCacheAccount(
+  config: Pick<SupabaseAuthConfig, 'url' | 'email' | 'bootstrapRefreshToken'>,
+): string {
+  return createHash('sha256')
+    .update(`${config.url}\n${config.email ?? ''}\n${config.bootstrapRefreshToken ?? ''}`)
+    .digest('base64url');
+}
+
+const authFailed = (cause: unknown): ManaWgError => new ManaWgError('auth_failed', 401, { cause });
 
 /** How long a refused refresh waits for the sibling that won the race to write its session. */
 const ROTATION_WAIT_MS = 1_000;
@@ -172,7 +186,11 @@ export function createSessionController(
   fetchImpl: typeof fetch = fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): SessionController {
-  const key = storageKeyFor(authConfig.url);
+  // The app names its cookie after the Supabase URL it is configured with: the Supabase project for
+  // the hosted app, the app's own URL for one from the app's Docker stack, whose public address
+  // serves no token endpoint. The session goes out under both names; the app reads its own.
+  const keys = [...new Set([storageKeyFor(authConfig.url), storageKeyFor(authConfig.appUrl)])];
+  const account = sessionCacheAccount(authConfig);
   let session = readCache();
   let pending: Promise<SupabaseSession> | undefined;
   /** The configured refresh token is single-use: once tried, replaying it only trips reuse detection. */
@@ -182,8 +200,15 @@ export function createSessionController(
 
   function readCache(): SupabaseSession | undefined {
     try {
-      const parsed: unknown = JSON.parse(readFileSync(authConfig.sessionCachePath, 'utf8'));
-      return isSupabaseSession(parsed) ? parsed : undefined;
+      const { account: owner, ...cached } = JSON.parse(
+        readFileSync(authConfig.sessionCachePath, 'utf8'),
+      ) as Record<string, unknown>;
+      // A cache from 0.3 names no owner. With a refresh token its rotated session is the only live
+      // one (the configured token is spent), so it is taken over and bound on the next write.
+      const ours =
+        owner === account ||
+        (owner === undefined && authConfig.bootstrapRefreshToken !== undefined);
+      return ours && isSupabaseSession(cached) ? cached : undefined;
     } catch {
       // No cache yet, or one that is unreadable or not a session: sign in again.
       return undefined;
@@ -198,14 +223,19 @@ export function createSessionController(
       const temp = `${authConfig.sessionCachePath}.${process.pid}.tmp`;
       try {
         rmSync(temp, { force: true });
-        writeFileSync(temp, `${JSON.stringify(next)}\n`, { mode: 0o600, flag: 'wx' });
+        writeFileSync(temp, `${JSON.stringify({ ...next, account })}\n`, {
+          mode: 0o600,
+          flag: 'wx',
+        });
         renameSync(temp, authConfig.sessionCachePath);
       } catch (error) {
         rmSync(temp, { force: true });
         throw error;
       }
-    } catch {
-      // A read-only cache never blocks a sign-in that already succeeded.
+    } catch (error) {
+      // A read-only cache never blocks a sign-in that already succeeded, but every restart will
+      // sign in again: the operator should know.
+      console.error(`session_cache_not_written: ${errorMessage(error)}`);
     }
   }
 
@@ -365,8 +395,11 @@ export function createSessionController(
   }
 
   function cookieHeaderFor(candidate: SupabaseSession): string {
-    const pairs = sessionCookiePairs(key, JSON.stringify(candidate));
-    return pairs.map((pair) => `${pair.name}=${pair.value}`).join('; ');
+    const json = JSON.stringify(candidate);
+    return keys
+      .flatMap((key) => sessionCookiePairs(key, json))
+      .map((pair) => `${pair.name}=${pair.value}`)
+      .join('; ');
   }
 
   return {
@@ -379,7 +412,10 @@ export function createSessionController(
       if (cookies.size === 0) {
         return;
       }
-      const next = sessionAfterSetCookies(key, cookies, session);
+      const next = keys.reduce(
+        (current, key) => sessionAfterSetCookies(key, cookies, current),
+        session,
+      );
       if (next === undefined) {
         // The app signed this session out. The shared cache may hold a sibling's newer one:
         // leave it for the next call instead of deleting it.

@@ -1,6 +1,6 @@
 {
   "name": "manawg-mcp",
-  "version": "0.3.1",
+  "version": "1.0.0",
   "private": true,
   "description": "MCP server for ManaWG, the free, open-source app for shared flats: expenses, cleaning rota, shopping list, calendar and chat as tools for AI assistants",
   "license": "Apache-2.0",
@@ -26,13 +26,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
-    "@modelcontextprotocol/client": "^2",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^24.0.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2",
+    "@modelcontextprotocol/server": "^2.6.0",
     "jose": "^6",
     "zod": "^4.6.7"
   },

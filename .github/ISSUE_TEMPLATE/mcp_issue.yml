@@ -1,5 +1,6 @@
 name: MCP server problem
 description: A tool, resource or prompt that fails, returns the wrong data or does not match the app.
+labels: [bug]
 body:
   - type: input
     id: tool

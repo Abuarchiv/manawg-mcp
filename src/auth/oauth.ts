@@ -6,8 +6,8 @@ import {
   type OAuthTokenVerifier,
 } from '@modelcontextprotocol/server';
 import { createRemoteJWKSet, type JWTVerifyGetKey, errors as joseErrors, jwtVerify } from 'jose';
-import type { OAuthConfig } from './config.js';
-import { JSON_CONTENT_TYPE, preflightResponse } from './cors.js';
+import type { OAuthConfig } from '../config.js';
+import { JSON_CONTENT_TYPE, preflightResponse } from '../http/cors.js';
 
 // Hosted mode: this server is an OAuth 2.1 resource server (MCP authorization spec, RFC 9728).
 // Supabase Auth is the authorization server: it registers clients, signs the user in on the
