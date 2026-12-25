@@ -157,6 +157,20 @@ it('ignores a cached session of another account and signs in as the configured o
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
+it('takes over a 0.3 cache without an owner when it signs in with a refresh token', async () => {
+  const config = authConfig({
+    email: undefined,
+    password: undefined,
+    bootstrapRefreshToken: 'spent',
+  });
+  const cached = freshSession();
+  writeFileSync(config.sessionCachePath, JSON.stringify(cached));
+  const controller = createSessionController(config, fetchMock);
+
+  await expect(controller.cookieHeader()).resolves.toBe(cookieFor(cached));
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it('refreshes an expired cached session with its refresh token', async () => {
   const stale = { ...freshSession(-120), refresh_token: 'refresh-token-1' };
   const rotated = { ...freshSession(), refresh_token: 'refresh-token-2' };

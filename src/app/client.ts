@@ -399,7 +399,8 @@ export function createManaWgClient(
       if (delay === undefined || (response.status !== 429 && !repeatable(request))) {
         return response;
       }
-      if (response.status !== 429) {
+      // A 429 or 503 is the app turning the request away before doing anything.
+      if (response.status !== 429 && response.status !== 503) {
         state.unconfirmed ||= (request.method ?? 'GET') !== 'GET';
       }
       await discard(response);
@@ -479,8 +480,11 @@ export function createManaWgClient(
         if (MEMBERSHIP_GONE_CODES.has(error.code)) {
           onlyWgStore.delete(onlyWgKey);
         }
-        // A 503 is the app's own "busy, nothing done"; other 5xx may come after the commit.
-        const lateFailure = error.status >= 500 && error.status !== 503;
+        // A 503 is the app's own "busy, nothing done"; other 5xx may come after the commit, and a
+        // success whose body could not be read was applied.
+        const lateFailure =
+          (error.status >= 500 && error.status !== 503) ||
+          (error.code === 'invalid_response' && error.status >= 200 && error.status < 300);
         if (isWrite && !error.unconfirmed && (state.unconfirmed || lateFailure)) {
           throw new ManaWgError(error.code, error.status, {
             retryAfterSeconds: error.retryAfterSeconds,

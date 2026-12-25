@@ -176,6 +176,34 @@ it('does not repeat a write the app cannot replay, and says it may be saved', as
   expect(thrown).toMatchObject({ code: 'internal_error', unconfirmed: true });
 });
 
+it('says a write may be saved when the app accepted it but its answer could not be read', async () => {
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(
+      new Response('{"expense":', { status: 201, headers: { 'content-type': 'application/json' } }),
+    );
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['expenses'], method: 'POST', body: {}, replay: true })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(thrown).toMatchObject({ code: 'invalid_response', unconfirmed: true });
+});
+
+it('does not call a write that the app turned away as busy each time possibly saved', async () => {
+  const fetchMock = answering({ error: 'service_unavailable', code: 'busy_retry' }, 503);
+  const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
+
+  const thrown = await client
+    .call({ path: ['expenses'], method: 'POST', body: {}, replay: true })
+    .catch((error: unknown) => error);
+
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(thrown).toMatchObject({ code: 'busy_retry', unconfirmed: false });
+});
+
 it('retries a write that never reached the app and does not call a missing row deleted', async () => {
   const refused = Object.assign(new TypeError('fetch failed'), {
     cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }),

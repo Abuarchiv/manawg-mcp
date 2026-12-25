@@ -203,7 +203,12 @@ export function createSessionController(
       const { account: owner, ...cached } = JSON.parse(
         readFileSync(authConfig.sessionCachePath, 'utf8'),
       ) as Record<string, unknown>;
-      return owner === account && isSupabaseSession(cached) ? cached : undefined;
+      // A cache from 0.3 names no owner. With a refresh token its rotated session is the only live
+      // one (the configured token is spent), so it is taken over and bound on the next write.
+      const ours =
+        owner === account ||
+        (owner === undefined && authConfig.bootstrapRefreshToken !== undefined);
+      return ours && isSupabaseSession(cached) ? cached : undefined;
     } catch {
       // No cache yet, or one that is unreadable or not a session: sign in again.
       return undefined;
