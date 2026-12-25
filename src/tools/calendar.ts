@@ -144,7 +144,7 @@ export const calendarTools = [
     description:
       'Permanently delete a calendar event; there is no undo, so note the date and details first if they are still needed. For a recurring event the whole series is deleted; use event_occurrence_change to drop only one date. Use event_update instead to move or rename it. Only the event creator or a flat admin may delete it, otherwise 403 not_owner. When the event is still upcoming (or repeating), the other members are notified that it was cancelled. An unknown id fails with 404 event_not_found.',
     route: 'DELETE /events/{id}',
-    gate: 'destructive',
+    confirm: () => 'Delete this event, with all its occurrences if it repeats?',
     input: z.strictObject({
       id: uuid.describe('Id of the event to delete, from events_list or event_get.'),
     }),
@@ -155,7 +155,8 @@ export const calendarTools = [
     description:
       'Change a single date of a recurring event while the rest of the series stays as it is. action "cancel" skips that date for good, with no undo route; action "detach" turns that date into its own one-off event with new details, for example a different time or title, and the series skips the original date. Use it instead of event_update or event_delete, which always affect the whole series. Only the event creator or a flat admin may do this, otherwise 403 not_owner. An event without a repeat rule fails with 400 not_recurring. events_list and event_get return the series unexpanded, so work out occurrenceStartsAt from the event startsAt and its recurrence rule; a date that the series does not produce fails with 404 occurrence_not_found, and a series that already skips too many dates with exception_limit_reached. Pass expectedUpdatedAt with detach to refuse a stale edit: 409 event_changed means read the event again with event_get. The other members are notified when the affected date is still ahead. Returns the updated series as event and, for detach, the new one-off event as created (null for cancel).',
     route: 'POST /events/{id}/occurrence',
-    gate: 'destructive',
+    confirm: ({ action }) =>
+      action === 'cancel' ? 'Cancel this one occurrence of the event?' : undefined,
     input: z
       .strictObject({
         id: uuid.describe('Id of the recurring event, from events_list or event_get.'),
@@ -258,7 +259,7 @@ export const calendarTools = [
     description:
       'Permanently remove one absence entry, for example when plans changed. There is no undo, but absence_create can record it again. Allowed for the absent member or a flat admin, otherwise 403 not_owner. An unknown id fails with 404 absence_not_found. Use absences_list to find the id.',
     route: 'DELETE /absences/{id}',
-    gate: 'destructive',
+    confirm: () => 'Delete this absence?',
     input: z.strictObject({
       id: uuid.describe('Id of the absence to delete, from absences_list or absence_create.'),
     }),

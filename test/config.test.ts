@@ -214,7 +214,7 @@ it('narrows the tool list to MANAWG_TOOLSETS and keeps overview', () => {
     MANAWG_TOOLSETS: ' Money, shopping,money ',
   }).toolsets;
   expect(toolsets).toEqual(['money', 'shopping']);
-  const names = selectTools(TOOL_DEFS, false, toolsets).map((tool) => tool.name);
+  const names = selectTools(TOOL_DEFS, toolsets).map((tool) => tool.name);
   expect(names).toContain('wg_overview');
   expect(names).toContain('expense_create');
   expect(names).toContain('shopping_add');

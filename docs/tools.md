@@ -14,7 +14,7 @@ Every tool that works inside a flat takes an optional `wgCode` (the share code f
 Without it the call goes to `MANAWG_WG_CODE`, and without that to the account's only flat; an
 account in several flats gets `wg_code_required` and passes `wgCode` from then on.
 
-Read tools carry `readOnlyHint`, destructive tools `destructiveHint`. A tool returns the route
+Read tools carry `readOnlyHint`, the tools that ask first `destructiveHint`. A tool returns the route
 payload as text and, when the payload is an object, as `structuredContent`.
 
 Results are bounded so they do not flood the context. A payload above 100 KB loses entries from its
@@ -144,14 +144,14 @@ the app keeps for itself (`wgId`, `authUserId`, `importDuplicateKey`) are remove
 | --- | --- | --- |
 | `members_list` | List members | read |
 | `member_get` | Read a member and their open balances | read |
-| `member_update` | Move a member out or back in | destructive † |
+| `member_update` | Move a member out or back in | write |
 | `invite_create` | Create an invite link | write |
 | `invites_list` | List active invite links | read |
 | `invite_revoke` | Revoke an invite link | destructive † |
 | `invite_email` | Email an invite link | destructive † |
 | `notifications_get` | Read notification settings | read |
 | `notifications_update` | Change notification settings | write |
-| `wg_update` | Change flat settings (admin) | destructive † |
+| `wg_update` | Change flat settings (admin) | write |
 
 ### Calendar feed, imports and new flats
 
@@ -162,18 +162,15 @@ the app keeps for itself (`wgId`, `authUserId`, `importDuplicateKey`) are remove
 | `calendar_subscription_rotate` | Rotate the calendar subscription URL | destructive † |
 | `calendar_subscription_revoke` | Revoke the calendar subscription | destructive † |
 | `import_preview` | Preview an import | read |
-| `import_commit` | Commit an import | destructive † |
+| `import_commit` | Commit an import | write |
 | `imports_list` | List imports that can be undone | read |
 | `import_undo` | Undo an import | destructive † |
 | `wg_create` | Create a new flat | write |
 
-† Destructive: registered only when `MANAWG_ALLOW_DESTRUCTIVE=1` (22 tools). The hosted server
-at `mcp.manawg.com` leaves them off, so it exposes 66 tools. Besides deletions this covers actions
-that cannot be taken back or change who can reach the flat: `import_commit` and `import_undo`,
-`invite_revoke`, `invite_email` (it mails a join link to an outside address),
-`calendar_subscription_rotate` and `calendar_subscription_revoke`, and
-`event_occurrence_change` (cancelling a date has no undo). `import_preview` is a POST without side
-effects and counts as read.
+† Asks first: before it runs, the server asks the user to confirm through the client (19 tools).
+These delete or void data, revoke access, or contact people (`reminder_send`, `invite_email`).
+A client that cannot ask (no elicitation support) gets `confirmation_unavailable` and the action
+stays in the app; `MANAWG_ALLOW_DESTRUCTIVE=1` runs them without asking.
 
 Imports read Splitwise, Splid, Tricount (older exports only: Tricount dropped export in 2024) and
 Settle Up CSV files, or pasted receipt text. `import_commit` can be taken back in one step with
@@ -264,8 +261,8 @@ listing fails (for example no unique flat is configured), the template just list
 | `payment_reminder` | `tone` | Draft only: friendly reminder for open balances, never sends |
 | `settlement_plan` | – | Fewest transfers from `dashboard_get` balances and `settlement_preview`; never commits |
 
-Prompts return instructions plus tool names; the destructive steps stay gated behind an explicit
-confirmation.
+Prompts return instructions plus tool names; the steps that delete or contact people still ask the
+user first.
 
 ## Tool groups
 

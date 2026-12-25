@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Credential-free stdio smoke test: speaks MCP to dist/index.js and checks the advertised surface
-// against the registries in dist/. Runs twice, without and with MANAWG_ALLOW_DESTRUCTIVE.
+// against the registries in dist/.
 // No upstream request is made. The server starts with placeholder configuration only, so the
 // result does not depend on the shell environment or on a local env file (use `pnpm live-check`
 // for a real instance).
@@ -15,11 +15,11 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const serverPath = join(dist, 'index.js');
 
 const load = (file) => import(pathToFileURL(join(dist, file)).href);
-const { TOOL_DEFS, selectTools } = await load('tools/index.js');
+const { TOOL_DEFS } = await load('tools/index.js');
 const { RESOURCE_DEFS, RESOURCE_TEMPLATE_DEFS } = await load('server/resources.js');
 const { PROMPT_DEFS } = await load('server/prompts.js');
 
-function childEnv(allowDestructive) {
+function childEnv() {
   return {
     MANAWG_BASE_URL: 'https://example.invalid',
     MANAWG_SUPABASE_URL: 'https://smoke.supabase.co',
@@ -27,23 +27,21 @@ function childEnv(allowDestructive) {
     MANAWG_EMAIL: 'smoke@example.test',
     MANAWG_PASSWORD: 'smoke-password',
     MANAWG_SESSION_CACHE: join(tmpdir(), 'manawg-mcp-smoke-session.json'),
-    MANAWG_ALLOW_DESTRUCTIVE: allowDestructive ? 'true' : '',
   };
 }
 
-async function smoke(allowDestructive) {
-  const label = allowDestructive ? 'destructive' : 'default';
-  const expectedTools = selectTools(TOOL_DEFS, allowDestructive);
-  const expectedNames = expectedTools.map((def) => def.name).sort();
+async function smoke() {
+  const label = 'stdio';
+  const expectedNames = TOOL_DEFS.map((def) => def.name).sort();
   const accountScoped = new Set(
     TOOL_DEFS.filter((def) => def.scope === 'account').map((def) => def.name),
   );
-  const gatedNames = new Set(TOOL_DEFS.filter((def) => def.gate).map((def) => def.name));
+  const askingNames = new Set(TOOL_DEFS.filter((def) => def.confirm).map((def) => def.name));
 
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [serverPath],
-    env: childEnv(allowDestructive),
+    env: childEnv(),
     stderr: 'pipe',
   });
   const diagnostics = [];
@@ -100,17 +98,13 @@ async function smoke(allowDestructive) {
       await fail(`flat tools without wgCode: ${withoutWgCode.map((tool) => tool.name).join(',')}`);
     }
     const destructive = tools.filter((tool) => tool.annotations?.destructiveHint === true);
-    if (allowDestructive) {
-      const unmarked = tools.filter(
-        (tool) => gatedNames.has(tool.name) && tool.annotations?.destructiveHint !== true,
+    const unmarked = tools.filter(
+      (tool) => askingNames.has(tool.name) && tool.annotations?.destructiveHint !== true,
+    );
+    if (unmarked.length > 0) {
+      await fail(
+        `tools that ask first without destructiveHint: ${unmarked.map((tool) => tool.name).join(',')}`,
       );
-      if (unmarked.length > 0) {
-        await fail(
-          `gated tools without destructiveHint: ${unmarked.map((tool) => tool.name).join(',')}`,
-        );
-      }
-    } else if (destructive.length !== 0) {
-      await fail(`destructive tools registered without opt-in: ${destructive.length}`);
     }
     if (resources.length !== RESOURCE_DEFS.length) {
       await fail(`expected ${RESOURCE_DEFS.length} resources, got ${resources.length}`);
@@ -134,6 +128,5 @@ async function smoke(allowDestructive) {
   await client.close();
 }
 
-await smoke(false);
-await smoke(true);
+await smoke();
 console.log('smoke: OK');

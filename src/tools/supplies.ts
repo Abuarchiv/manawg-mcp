@@ -126,7 +126,7 @@ export const inventoryTools = [
     description:
       'Permanently deletes one supply item together with its usage history; this cannot be undone. Use it only when the product is no longer kept in the flat. To lower stock use inventory_consume, and to rename or correct the item use inventory_update. Any flat member may delete. Does not touch shopping list entries already created from the item. Unknown ids give 404 item_not_found.',
     route: 'DELETE /inventory/{id}',
-    gate: 'destructive',
+    confirm: () => 'Delete this supply item?',
     input: z.strictObject({
       id: uuid.describe('Id of the supply item to delete, from inventory_list.'),
     }),

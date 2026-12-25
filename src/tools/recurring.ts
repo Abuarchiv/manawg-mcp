@@ -168,7 +168,7 @@ export const recurringTools = [
     description:
       'Permanently delete a fixed-cost template, so the app stops booking it automatically. Expenses that were already booked from it stay. It cannot be undone; to stop bookings only for a while use recurring_update with paused true. Only the creator of the template or a flat admin may call it, others get 403 not_owner; an unknown id answers 404 recurring_expense_not_found. Returns { deleted: true }.',
     route: 'DELETE /recurring-expenses',
-    gate: 'destructive',
+    confirm: () => 'Delete this fixed cost? Expenses already booked from it stay.',
     input: z.strictObject({ id: templateId }),
     body: (input) => ({ id: input.id }),
   }),

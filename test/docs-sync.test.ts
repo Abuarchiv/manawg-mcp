@@ -36,7 +36,7 @@ it('docs list every tool with its kind and quote the right counts', async () => 
       row[2],
     ]),
   );
-  const destructive = TOOL_DEFS.filter((tool) => tool.gate).length;
+  const asking = TOOL_DEFS.filter((tool) => tool.confirm).length;
 
   expect(Object.fromEntries(documented)).toEqual(
     Object.fromEntries(listed.map((tool) => [tool.name, kindOf(tool.annotations)])),
@@ -51,10 +51,9 @@ it('docs list every tool with its kind and quote the right counts', async () => 
     Object.fromEntries(TOOL_DEFS.map((tool) => [tool.name, tool.title])),
   );
   expect(tools).toContain(`exposes: ${TOOL_DEFS.length} tools`);
-  expect(tools).toContain(`(${destructive} tools)`);
-  expect(tools).toContain(`it exposes ${TOOL_DEFS.length - destructive} tools`);
+  expect(tools).toContain(`through the client (${asking} tools)`);
   expect(text('README.md')).toContain(`The full list of ${TOOL_DEFS.length} tools`);
-  expect(text('README.md')).toContain(`all ${destructive} destructive tools`);
+  expect(text('README.md')).toContain(`in your assistant (${asking} tools)`);
 });
 
 it('docs name every MANAWG_TOOLSETS group', () => {

@@ -25,8 +25,8 @@ pnpm build
 
 Tests, lint, typecheck and `pnpm smoke` need no credentials. Smoke starts the built server with
 placeholder configuration only, ignores your shell environment and env file, and checks the
-advertised tools, resources and prompts against the registries in `dist/`, once without and once
-with `MANAWG_ALLOW_DESTRUCTIVE`. Run `pnpm build` first. `pnpm live-check` talks to a real ManaWG
+advertised tools, resources and prompts against the registries in `dist/`. Run `pnpm build`
+first. `pnpm live-check` talks to a real ManaWG
 instance and needs the env file described in the
 [self-hosting guide](docs/self-hosting.md#local-setup).
 
@@ -35,8 +35,8 @@ instance and needs the env file described in the
 - **Follow the app's API.** A tool calls exactly one app route with the body the route accepts.
   When the app changes, regenerate `src/app/contract.json` with
   `node scripts/app-contract.mjs <path-to-manawg-app>` and update the affected tools with it.
-- **Destructive tools stay gated.** Anything that deletes or cannot be undone registers only with
-  `MANAWG_ALLOW_DESTRUCTIVE=1` and carries `destructiveHint`.
+- **Ask before what cannot be undone.** A tool that deletes, voids, revokes access or contacts
+  people gets a `confirm` question; the server asks the user through the client before it runs.
 - **No upstream text in errors.** A failure maps to an error code the app's source contains
   (`src/app/contract.json`) or one the server raises itself (`src/app/errors.ts`), or to a
   status-derived code such as `upstream_http_<status>`. Nothing else from an error body is passed on.

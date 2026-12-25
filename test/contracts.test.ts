@@ -2,7 +2,6 @@ import type { Client } from '@modelcontextprotocol/client';
 import { expect, it, vi } from 'vitest';
 import type { WgRequest } from '../src/app/client.js';
 import { buildServer } from '../src/server/build.js';
-import { TOOL_DEFS } from '../src/tools/index.js';
 import { connectClient, useCleanup } from './helpers/app.js';
 
 // Input rules the app enforces. The MCP must reject these calls itself, before any request, and
@@ -143,38 +142,6 @@ it.each([
 
   expect(result.isError).toBe(true);
   expect(fake.call).not.toHaveBeenCalled();
-});
-
-it('lists destructive tools only when allowed', async () => {
-  const listed = async (allowDestructive: boolean) => {
-    const { client } = await connect({ allowDestructive });
-    return (await client.listTools()).tools;
-  };
-  const [guarded, unguarded] = [await listed(false), await listed(true)];
-  const guardedNames = guarded.map((tool) => tool.name);
-  const hidden = unguarded.filter((tool) => !guardedNames.includes(tool.name));
-
-  expect(guardedNames).not.toEqual(
-    expect.arrayContaining(['expense_delete', 'reminder_send', 'cash_payment_void']),
-  );
-  expect(guarded.filter((tool) => tool.annotations?.destructiveHint)).toEqual([]);
-  expect(hidden.map((tool) => tool.name).sort()).toEqual(
-    TOOL_DEFS.filter((tool) => tool.gate)
-      .map((tool) => tool.name)
-      .sort(),
-  );
-  expect(hidden.every((tool) => tool.annotations?.destructiveHint)).toBe(true);
-});
-
-// It mails a join link to any address: one injected instruction must not reach an outsider.
-it('registers invite_email only with MANAWG_ALLOW_DESTRUCTIVE', async () => {
-  const names = async (allowDestructive: boolean) => {
-    const { client } = await connect({ allowDestructive });
-    return (await client.listTools()).tools.map((tool) => tool.name);
-  };
-
-  expect(await names(false)).not.toContain('invite_email');
-  expect(await names(true)).toContain('invite_email');
 });
 
 it('sends the export sections as one comma-separated query value', async () => {

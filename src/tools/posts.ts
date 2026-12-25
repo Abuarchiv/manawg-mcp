@@ -109,7 +109,7 @@ export const noteTools = [
     description:
       'Permanently deletes a noticeboard post together with its comments and reactions; this cannot be undone. Only the post author or an admin may do it (otherwise 403 not_owner), and nobody is notified. To close a post but keep it visible use note_update with status resolved instead; to remove only one comment use note_comment_delete.',
     route: 'DELETE /announcements/{id}',
-    gate: 'destructive',
+    confirm: () => 'Delete this post and its comments?',
     input: z.strictObject({ id: uuid.describe('Id of the post to delete, from notes_list.') }),
   }),
   defineTool({
@@ -141,7 +141,7 @@ export const noteTools = [
     description:
       'Permanently deletes one comment from a noticeboard post; this cannot be undone. The comment author may delete it, and so may an admin as moderation (otherwise 403 not_owner); nobody is notified. An unknown comment returns 404 comment_not_found. To delete the whole post use note_delete; to change the text instead use note_comment_update.',
     route: 'DELETE /announcements/{id}/comments/{commentId}',
-    gate: 'destructive',
+    confirm: () => 'Delete this comment?',
     input: z.strictObject({
       id: uuid.describe('Id of the post the comment belongs to, from notes_list.'),
       commentId: uuid.describe('Id of the comment to delete, from note_comments or notes_list.'),

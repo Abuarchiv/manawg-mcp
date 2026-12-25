@@ -35,16 +35,12 @@ export const TOOL_DEFS: RegisteredTool[] = TOOLSET_NAMES.flatMap((name) =>
 );
 
 /**
- * Drops destructive tools unless allowed, and tools outside the chosen toolsets when a list is
- * given (`undefined` keeps every toolset). The `overview` toolset is always kept.
+ * Drops the tools outside the chosen toolsets when a list is given (`undefined` keeps every
+ * toolset). The `overview` toolset is always kept.
  */
 export function selectTools(
   tools: RegisteredTool[],
-  allowDestructive: boolean,
   toolsets?: readonly ToolsetName[],
 ): RegisteredTool[] {
-  return tools.filter(
-    (tool) =>
-      (allowDestructive || tool.gate !== 'destructive') && toolsetEnabled(tool.toolset, toolsets),
-  );
+  return tools.filter((tool) => toolsetEnabled(tool.toolset, toolsets));
 }

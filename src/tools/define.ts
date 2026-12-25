@@ -1,8 +1,6 @@
 import type { z } from 'zod';
 import type { HttpMethod, QueryParams, RequestScope, Route } from '../app/client.js';
 
-type ToolGate = 'destructive';
-
 type ToolSpec<TInput extends z.ZodObject> = {
   name: string;
   title: string;
@@ -23,10 +21,10 @@ type ToolSpec<TInput extends z.ZodObject> = {
   /** The end of a list that survives a cut: `tail` for a list in chronological order. */
   keep?: 'tail';
   /**
-   * `destructive` tools are only registered when `MANAWG_ALLOW_DESTRUCTIVE` is set. Besides
-   * deletions it covers tools that notify people (`reminder_send`, `invite_email`).
+   * The question put to the user before a call that cannot be undone or that contacts people
+   * runs; `undefined` when this input needs none. `MANAWG_ALLOW_DESTRUCTIVE` skips the question.
    */
-  gate?: ToolGate;
+  confirm?(input: z.output<TInput>): string | undefined;
   scope?: RequestScope;
   /** Overrides the `readOnlyHint` derived from the method (e.g. a side-effect-free POST). */
   readOnly?: boolean;

@@ -102,7 +102,7 @@ export const shoppingTools = [
     description:
       'Permanently delete a single shopping item, open or bought, for example one added by mistake. Only the member who added the item or a flat admin may do it, otherwise 403 not_owner; unknown id gives item_not_found. It cannot be undone and nobody is notified. To only tick an item off, use shopping_set_bought; to wipe all bought items at once, use shopping_clear_bought. Returns { deleted: true }.',
     route: 'DELETE /shopping/{id}',
-    gate: 'destructive',
+    confirm: () => 'Remove this item from the shopping list?',
     input: z.strictObject({
       id: uuid.describe('Id of the shopping item to delete, from shopping_list.'),
     }),
@@ -113,7 +113,7 @@ export const shoppingTools = [
     description:
       "Permanently delete all bought items of the flat's shopping list in one step, leaving open items untouched. Flat admins only, otherwise 403 not_admin. It cannot be undone and nobody is notified. Use it to tidy up the bought history; to delete one item use shopping_remove. Rate limited (too_many_requests with retry_after_s). Returns { deleted: <number of items removed> }.",
     route: 'DELETE /shopping',
-    gate: 'destructive',
+    confirm: () => 'Remove every bought item from the shopping list?',
     input: z.strictObject({}),
   }),
 ];

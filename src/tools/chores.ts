@@ -213,7 +213,7 @@ export const choreTools = [
     description:
       'Permanently delete a chore from the flat, including its completion history; this cannot be undone. Use only for a chore created by mistake or that no longer applies. To just reschedule or reassign use chore_update, and to record a finished round use chore_complete. Only a flat admin may delete (admin_required for other members). Returns chore_not_found for an unknown id.',
     route: 'DELETE /chores/{id}',
-    gate: 'destructive',
+    confirm: () => 'Delete this chore for the whole flat? This cannot be undone.',
     input: z.strictObject({
       id: uuid.describe('Id of the chore to delete, from chores_list.'),
     }),

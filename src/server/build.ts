@@ -13,6 +13,7 @@ import {
 import { registerTool } from './tools.js';
 
 type ServerOptions = {
+  /** MANAWG_ALLOW_DESTRUCTIVE: run the tools that normally ask the user first without asking. */
   allowDestructive?: boolean;
   /** MANAWG_TOOLSETS: register only these tool groups (plus `overview`); all when unset. */
   toolsets?: readonly ToolsetName[];
@@ -20,11 +21,10 @@ type ServerOptions = {
 
 /**
  * Sent once at initialize: what an agent needs before its first call. Names only the tools
- * `registered` holds, so MANAWG_TOOLSETS and the destructive gate never point at a missing one.
+ * `registered` holds, so MANAWG_TOOLSETS never points at a missing one.
  */
 function serverInstructions(registered: ReadonlySet<string>): string {
   const has = (name: string) => registered.has(name);
-  const notifiers = ['chat_send', 'reminder_send', 'invite_email'].filter(has);
   const recorders = ['settlement_commit', 'cash_payment_record'].filter(has);
   const lines = [
     '- Start with wg_overview: it names the flat, its members and you (currentMember). Use member ids from there; never guess them.',
@@ -38,9 +38,11 @@ function serverInstructions(registered: ReadonlySet<string>): string {
       `- ManaWG never moves money. ${recorders.join(' and ')} only record what already happened${preview}.`,
     );
   }
-  const examples = notifiers.length > 0 ? ` (${notifiers.join(', ')})` : '';
   lines.push(
-    `- Confirm with the user before anything that notifies other people${examples} or deletes data.`,
+    '- Tools that delete data, revoke access or contact people ask the user to confirm through the client; do not ask a second time.',
+    ...(has('chat_send')
+      ? ['- Agree the wording with the user before chat_send: it notifies every flatmate.']
+      : []),
     '- Errors read "ManaWG request failed: <code>"; the code says what went wrong, some add what to do next.',
   );
   return `ManaWG is a shared-flat household app: expenses and balances, cleaning rota, shopping list, pantry, notes, chat and calendar. You act as the signed-in member.\n\n${lines.join('\n')}`;
@@ -67,7 +69,7 @@ const STATIC_LIST_CACHE = {
 };
 
 export function buildServer(client: ManaWgClient, options: ServerOptions = {}): McpServer {
-  const tools = selectTools(TOOL_DEFS, options.allowDestructive ?? false, options.toolsets);
+  const tools = selectTools(TOOL_DEFS, options.toolsets);
   const server = new McpServer(
     {
       name: 'manawg-mcp',
@@ -102,7 +104,7 @@ export function buildServer(client: ManaWgClient, options: ServerOptions = {}): 
     }
   }
   for (const def of tools) {
-    registerTool(server, client, def);
+    registerTool(server, client, def, { askFirst: !options.allowDestructive });
   }
 
   return server;

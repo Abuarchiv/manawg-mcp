@@ -1,8 +1,16 @@
-import type { McpServer } from '@modelcontextprotocol/server';
+import {
+  acceptedContent,
+  CLIENT_CAPABILITIES_META_KEY,
+  type ClientCapabilities,
+  inputRequired,
+  inputResponse,
+  type McpServer,
+  type ServerContext,
+} from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { ManaWgClient, WgRequest } from '../app/client.js';
 import { isReplayRoute } from '../app/contract.js';
-import { reportFailure } from '../app/errors.js';
+import { describeError, ManaWgError, reportFailure } from '../app/errors.js';
 import { SHARE_CODE_PATTERN } from '../config.js';
 import { routeMethod, type ToolDef, toRequest } from '../tools/define.js';
 import { capPayload, isRecord } from './results.js';
@@ -23,7 +31,39 @@ function inputSchema(def: ToolDef): z.ZodObject {
   return def.scope === 'account' ? def.input : def.input.safeExtend({ wgCode: wgCodeInput });
 }
 
-export function registerTool(server: McpServer, client: ManaWgClient, def: ToolDef): void {
+const CONFIRM_KEY = 'confirm';
+const confirmation = z.object({
+  confirm: z.boolean().describe('Yes, do it'),
+});
+
+/** Form elicitation needs `elicitation.form`; an empty `elicitation` object implies it. */
+function canAsk(server: McpServer, ctx: ServerContext): boolean {
+  // A 2026-07-28 request carries the client's capabilities; a 2025 connection declared them once,
+  // at initialize, and the server keeps them (none on stateless 2025 HTTP).
+  // The SDK types the envelope as an empty object, hence the cast.
+  const envelope = ctx.mcpReq.envelope as Record<string, unknown> | undefined;
+  const declared =
+    (envelope?.[CLIENT_CAPABILITIES_META_KEY] as ClientCapabilities | undefined) ??
+    server.server.getClientCapabilities();
+  const elicitation = declared?.elicitation;
+  return (
+    elicitation !== undefined && (elicitation.form !== undefined || elicitation.url === undefined)
+  );
+}
+
+function refusal(code: 'confirmation_unavailable' | 'confirmation_declined') {
+  return {
+    isError: true,
+    content: [{ type: 'text' as const, text: describeError(new ManaWgError(code, 0)) }],
+  };
+}
+
+export function registerTool(
+  server: McpServer,
+  client: ManaWgClient,
+  def: ToolDef,
+  { askFirst }: { askFirst: boolean },
+): void {
   server.registerTool(
     def.name,
     {
@@ -32,13 +72,36 @@ export function registerTool(server: McpServer, client: ManaWgClient, def: ToolD
       inputSchema: inputSchema(def),
       annotations: {
         readOnlyHint: def.readOnly ?? routeMethod(def.route) === 'GET',
-        destructiveHint: def.gate === 'destructive',
+        destructiveHint: def.confirm !== undefined,
         idempotentHint: def.idempotent ?? routeMethod(def.route) === 'GET',
       },
     },
     // The SDK has already validated `args` against `def.input` at this point.
     async (input, ctx) => {
       const { wgCode, ...args } = input as { wgCode?: string } & Record<string, unknown>;
+      // Multi round-trip: the first call returns the question, the client asks the user and calls
+      // again with the answer in inputResponses (on 2025 stdio the SDK does both legs itself).
+      const question = askFirst ? def.confirm?.(args) : undefined;
+      if (question) {
+        if (inputResponse(ctx.mcpReq.inputResponses, CONFIRM_KEY).kind === 'missing') {
+          if (!canAsk(server, ctx)) {
+            return refusal('confirmation_unavailable');
+          }
+          return inputRequired({
+            inputRequests: {
+              [CONFIRM_KEY]: inputRequired.elicit({
+                message: question,
+                requestedSchema: confirmation,
+              }),
+            },
+          });
+        }
+        if (
+          acceptedContent(ctx.mcpReq.inputResponses, CONFIRM_KEY, confirmation)?.confirm !== true
+        ) {
+          return refusal('confirmation_declined');
+        }
+      }
       const request: WgRequest = {
         ...toRequest(def, args),
         // A client that cancels or disconnects stops the upstream call and its retries.

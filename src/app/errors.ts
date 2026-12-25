@@ -10,6 +10,8 @@ const SAFE_ERROR_MESSAGE = 'ManaWG request failed';
 /** Codes the MCP server raises itself. */
 const LOCAL_CODES = [
   'auth_failed',
+  'confirmation_declined',
+  'confirmation_unavailable',
   'invalid_response',
   'no_wg_membership',
   'timeout',
@@ -51,6 +53,9 @@ const NEXT_STEP: Record<string, string> = {
   wg_code_required: 'the account belongs to several flats: call wg_list and pass wgCode',
   no_wg_membership: 'the account belongs to no flat yet: create or join one in the ManaWG app',
   upstream_unreachable: 'the ManaWG app could not be reached, nothing was changed: try again later',
+  confirmation_declined: 'the user did not confirm, nothing was changed',
+  confirmation_unavailable:
+    'this client cannot ask the user to confirm, so the action is left to the ManaWG app',
   version_conflict:
     'someone changed it in the meantime: read it again and retry with the new values',
 };

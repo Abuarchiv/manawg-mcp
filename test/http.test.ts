@@ -11,7 +11,7 @@ import {
   startHttpServer,
 } from '../src/http/node.js';
 import { buildServer, SERVER_DESCRIPTION, SERVER_ICONS } from '../src/server/build.js';
-import { selectTools, TOOL_DEFS } from '../src/tools/index.js';
+import { TOOL_DEFS } from '../src/tools/index.js';
 import { useCleanup } from './helpers/app.js';
 
 const later = useCleanup();
@@ -125,7 +125,7 @@ it('serves initialize and tools/list over http', async () => {
   const tools = await rpc(running, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   expect(tools.status).toBe(200);
   const list = tools.payload as { result?: { tools?: Array<{ name: string }> } };
-  expect(list.result?.tools).toHaveLength(selectTools(TOOL_DEFS, false).length);
+  expect(list.result?.tools).toHaveLength(TOOL_DEFS.length);
 });
 
 it('names the server, its website and description at initialize', async () => {

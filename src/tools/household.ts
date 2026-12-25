@@ -34,7 +34,7 @@ export const householdTools = [
     description:
       "Replace the secret token in the caller's active calendar feed URL. Use it when the URL may have leaked; the old URL stops working at once, so every calendar app subscribed to it must be re-subscribed with the new feedUrl and stops updating until then. To read the current URL use calendar_subscription_get, to switch the feed off for good use calendar_subscription_revoke. Fails with 404 calendar_subscription_not_found when no feed is active (call calendar_subscription_create first). Any member may rotate their own feed; it notifies nobody. Returns subscription { feedUrl, createdAt, updatedAt }. feedUrl is secret: show it only to the user and never post it in chat, notes or logs.",
     route: 'PATCH /calendar-subscription',
-    gate: 'destructive',
+    confirm: () => 'Replace the calendar feed URL? Calendars that use the old one stop updating.',
     input: z.strictObject({}),
   }),
   defineTool({
@@ -43,7 +43,7 @@ export const householdTools = [
     description:
       "Switch off the caller's own calendar feed. The feed URL stops working at once and calendar apps subscribed to it stop updating; calendar_subscription_create later makes a new feed with a different URL, the old URL never comes back. Use it when the user no longer wants the calendar synced; to only replace a leaked URL use calendar_subscription_rotate. Fails with 404 calendar_subscription_not_found when no feed is active. Affects only the caller's feed, not other members or the events; it notifies nobody. Returns revoked true.",
     route: 'DELETE /calendar-subscription',
-    gate: 'destructive',
+    confirm: () => 'Turn off the calendar feed? Calendars that use it stop updating.',
     input: z.strictObject({}),
   }),
   defineTool({
@@ -77,7 +77,6 @@ export const householdTools = [
     description:
       'Create the expenses from an import for real, after the user has reviewed import_preview. Use import_preview first and pass the same source, payload and the final memberMapping; do not use this to add a single expense (use expense_create). To take back a whole import use import_undo with the returned importId (find earlier ones with imports_list); expense_delete removes single expenses only. Other members get one notification when at least one expense was created. Returns importId (pass it to import_undo), inserted, skipped, errors ({ index, reason } per row that was not created, such as payer_unmapped or paid_by_must_include_caller) and warning (null or a notification delivery problem). Non-admins can only import rows they paid or share in. Fails with mapping_incomplete (plus conflicts) if a name is unmapped, payload_changed if previewPayloadHash does not match payload, preview_hash_required if skipIndexes is set without previewPayloadHash. Rate limit: 3 commits per hour per member.',
     route: 'POST /imports/commit',
-    gate: 'destructive',
     input: z.strictObject({
       source: importSource.describe('Same value as in the import_preview call.'),
       payload: z
@@ -123,7 +122,7 @@ export const householdTools = [
     description:
       'Delete every expense that one import_commit created, in a single step. Use it when an import was wrong or went into the wrong flat; to remove a single expense use expense_delete. Allowed for the member who ran the import or an admin (otherwise 403 not_owner). Fails with 409 import_settled once a payment was completed since the import or a share of someone other than the payer is settled, and with 404 import_not_found for an unknown id. The expenses are deleted permanently and balances change immediately for all members; nobody is notified, but an audit entry is written. Returns removed (number of expenses deleted). Cannot be redone: committing the same file again creates the expenses as new ones.',
     route: 'DELETE /imports/{id}',
-    gate: 'destructive',
+    confirm: () => 'Undo this import and delete the expenses it created?',
     input: z.strictObject({
       id: uuid.describe('The importId returned by import_commit, or an id from imports_list.'),
     }),

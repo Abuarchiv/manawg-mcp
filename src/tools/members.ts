@@ -108,7 +108,6 @@ export const memberTools = [
       'Move a member out of the flat (active false) or bring them back (active true). Moving out is a reversible soft delete: history and balances stay, but the member drops from active rosters, loses push subscriptions and push opt-in, and their chores are unassigned and current or future absences deleted. Reactivating needs room in the flat (member_limit_reached) and, if the name was taken meanwhile, the member returns under a numbered name. Allowed for the member themselves or an admin (otherwise not_owner); an admin member cannot be deactivated (admin_required). Check open debts with member_get first. Does not rename members or change roles, and nothing is deleted permanently.',
     route: 'PATCH /members/{id}',
     idempotent: true,
-    gate: 'destructive',
     input: z.strictObject({
       id: uuid.describe('Id of the member to change, from members_list.'),
       active: z
@@ -138,7 +137,7 @@ export const memberTools = [
     description:
       'Switch off one active invite link at once, so nobody can join with it any more. Use it when a link was shared too widely or sent to the wrong person; people who already joined stay members, and to remove a member use member_update. The id comes from invites_list or from invite_create. Any member may revoke any link of the flat. A revoked link cannot be restored, but invite_create makes a new one. Fails with 404 invite_not_found when the link is unknown or already revoked. Notifies nobody and writes an audit entry. Returns revoked true.',
     route: 'DELETE /invites/{id}',
-    gate: 'destructive',
+    confirm: () => 'Revoke this invite link? Nobody can join with it any more.',
     input: z.strictObject({
       id: uuid.describe('Id of the invite link, from invites_list or invite_create.'),
     }),
@@ -149,7 +148,7 @@ export const memberTools = [
     description:
       'Send an invitation email with a fresh invite link (valid 14 days) to one address. Use it when the user names a person to invite; if the user wants to pass on the link themselves use invite_create, which returns it. Any member may call it. The email goes to an external person, so confirm the address with the user first. The address is not stored. Only one mail per address and flat is sent per day: a repeat returns status duplicate and sends nothing. Returns status: sent, or unconfirmed (the mail provider timed out, so it may still arrive and the link stays valid). Fails with mail_unavailable (nothing sent, try later), invite_rate_limited when a limit is reached (10 mails per hour per member, 20 per day per account, 2 per day per address), and invite_limit_reached when the flat already has 20 active links (free one with invite_revoke).',
     route: 'POST /invitations',
-    gate: 'destructive',
+    confirm: ({ email }) => `Send an invitation email to ${email}?`,
     input: z.strictObject({
       email: z
         .email()
@@ -183,7 +182,6 @@ export const memberTools = [
       'Rename the flat. The name is the only flat setting this can change. Admins only (otherwise not_admin). The new name shows for all members immediately and can be reverted by renaming again. Does not change the share code, members or invitations. For a member moving out use member_update, for your own preferences notifications_update, to create a new flat use wg_create.',
     route: 'PATCH /',
     idempotent: true,
-    gate: 'destructive',
     input: z.strictObject({
       name: z
         .string()

@@ -126,7 +126,7 @@ export const chatTools = [
     description:
       'Permanently deletes a chat message for everyone: its text is erased and cannot be restored. Only the author or a flat admin may delete, anyone else gets 403 not_owner; an unknown id gives message_not_found. Returns deleted: true. To correct a typo use chat_edit instead.',
     route: 'DELETE /chat/messages/{id}',
-    gate: 'destructive',
+    confirm: () => 'Delete this chat message for everyone?',
     input: z.strictObject({
       id: uuid.describe(
         'Id of the message to delete, from chat_messages. Must be your own unless you are an admin.',
