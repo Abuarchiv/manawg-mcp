@@ -242,6 +242,11 @@ be lost between instances.
 
 ## Spec conformance and known limits
 
+The official conformance suite (`npx @modelcontextprotocol/conformance server --url <url>
+--requirements 2026-07-28`) passes every scenario that does not call the suite's own test tools,
+prompts and resources, which only its reference server has. Completions, sampling, roots and tasks
+are not offered, so their scenarios fail by design.
+
 - **Audience binding.** The spec asks a resource server to accept only tokens issued for it.
   Supabase Auth sets `aud` to `authenticated` and ignores the `resource` parameter, so a token is
   bound to the user, not to this server: a token the user granted another OAuth client of the same
