@@ -6,7 +6,11 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { bearerCredentials, createManaWgClient, sessionCredentials } from '../src/app/client.js';
 import { ManaWgError } from '../src/app/errors.js';
-import { createSessionController, type SessionController } from '../src/auth/session.js';
+import {
+  createSessionController,
+  type SessionController,
+  sessionCacheAccount,
+} from '../src/auth/session.js';
 import type { AppConfig } from '../src/config.js';
 import { useCleanup } from './helpers/app.js';
 
@@ -578,9 +582,23 @@ it('fails a call at the 45 s deadline while its token requests are still running
   later(() => rmSync(dir, { recursive: true, force: true }));
   const sessionCachePath = join(dir, 'session.json');
   // An expired session: refresh it, then the configured refresh token, then the password.
+  const authConfig = {
+    mode: 'session' as const,
+    url: 'https://project.supabase.co',
+    publishableKey: 'sb_publishable_key_abc',
+    bootstrapRefreshToken: 'bootstrap-refresh',
+    email: 'member@example.test',
+    password: 'correct horse battery',
+    sessionCachePath,
+  };
   writeFileSync(
     sessionCachePath,
-    JSON.stringify({ access_token: 'old', refresh_token: 'old-refresh', expires_at: 1 }),
+    JSON.stringify({
+      access_token: 'old',
+      refresh_token: 'old-refresh',
+      expires_at: 1,
+      account: sessionCacheAccount(authConfig),
+    }),
   );
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((url) => {
     if (!String(url).includes('/auth/v1/token')) {
@@ -591,19 +609,7 @@ it('fails a call at the 45 s deadline while its token requests are still running
       setTimeout(() => resolve(jsonResponse({ error: 'invalid_grant' }, 400)), 19_000);
     });
   });
-  const session = createSessionController(
-    {
-      mode: 'session',
-      url: 'https://project.supabase.co',
-      publishableKey: 'sb_publishable_key_abc',
-      bootstrapRefreshToken: 'bootstrap-refresh',
-      email: 'member@example.test',
-      password: 'correct horse battery',
-      sessionCachePath,
-    },
-    fetchMock,
-    20_000,
-  );
+  const session = createSessionController(authConfig, fetchMock, 20_000);
   const client = createManaWgClient(validConfig, fetchMock, sessionCredentials(session));
 
   const call = track(client.call({ path: ['shopping'] }));

@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isToolsetName, TOOLSET_NAMES, type ToolsetName } from './tools/toolsets.js';
@@ -72,6 +72,39 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
     throw new Error(`${name} is required`);
   }
   return value;
+}
+
+/** Private address ranges (RFC 1918, link-local, unique local) a plain-http upstream may use. */
+const PRIVATE_NETWORKS = new BlockList();
+for (const [network, prefix] of [
+  ['10.0.0.0', 8],
+  ['172.16.0.0', 12],
+  ['192.168.0.0', 16],
+  ['169.254.0.0', 16],
+] as const) {
+  PRIVATE_NETWORKS.addSubnet(network, prefix, 'ipv4');
+}
+PRIVATE_NETWORKS.addSubnet('fc00::', 7, 'ipv6');
+PRIVATE_NETWORKS.addSubnet('fe80::', 10, 'ipv6');
+
+/** Loopback, a single-label name such as a Docker service, or a private address. */
+function isLocalNetworkHost(host: string): boolean {
+  const bare = host.replace(/^\[|\]$/g, '');
+  const version = isIP(bare);
+  if (isLoopbackHost(bare) || (version === 0 && !bare.includes('.'))) {
+    return true;
+  }
+  return version !== 0 && PRIVATE_NETWORKS.check(bare, version === 4 ? 'ipv4' : 'ipv6');
+}
+
+/** An upstream URL: https, or plain http only inside this machine or a private network. */
+function upstreamUrl(env: NodeJS.ProcessEnv, name: string): string {
+  const url = absoluteHttpUrl(env, name);
+  const { protocol, hostname } = new URL(url);
+  if (protocol === 'http:' && !isLocalNetworkHost(hostname)) {
+    throw new Error(`${name} must use https unless it points at this machine or a private network`);
+  }
+  return url;
 }
 
 function absoluteHttpUrl(env: NodeJS.ProcessEnv, name: string): string {
@@ -283,9 +316,9 @@ function httpTransport(env: NodeJS.ProcessEnv): HttpTransportConfig {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const baseUrl = absoluteHttpUrl(env, 'MANAWG_BASE_URL');
+  const baseUrl = upstreamUrl(env, 'MANAWG_BASE_URL');
   const origin = new URL(baseUrl).origin;
-  const supabaseUrl = absoluteHttpUrl(env, 'MANAWG_SUPABASE_URL');
+  const supabaseUrl = upstreamUrl(env, 'MANAWG_SUPABASE_URL');
   const transportName = transport(env);
   const http = httpTransport(env);
   const mode = authMode(env);

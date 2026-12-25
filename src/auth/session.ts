@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { ManaWgError } from '../app/errors.js';
+import { errorMessage, ManaWgError } from '../app/errors.js';
 import { DEFAULT_TIMEOUT_MS, type SupabaseAuthConfig } from '../config.js';
 
 /** Cookie format of `@supabase/ssr`: `base64-<base64url(JSON)>`, chunked at this many characters. */
@@ -162,6 +163,18 @@ function sessionAfterSetCookies(
   return next;
 }
 
+/**
+ * Which configured account a cached session belongs to, stored with it: a cache left behind by
+ * another email or refresh token, or another Supabase project, is never used.
+ */
+export function sessionCacheAccount(
+  config: Pick<SupabaseAuthConfig, 'url' | 'email' | 'bootstrapRefreshToken'>,
+): string {
+  return createHash('sha256')
+    .update(`${config.url}\n${config.email ?? ''}\n${config.bootstrapRefreshToken ?? ''}`)
+    .digest('base64url');
+}
+
 const authFailed = (cause: unknown): ManaWgError => new ManaWgError('auth_failed', 401, { cause });
 
 /** How long a refused refresh waits for the sibling that won the race to write its session. */
@@ -174,6 +187,7 @@ export function createSessionController(
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): SessionController {
   const key = storageKeyFor(authConfig.url);
+  const account = sessionCacheAccount(authConfig);
   let session = readCache();
   let pending: Promise<SupabaseSession> | undefined;
   /** The configured refresh token is single-use: once tried, replaying it only trips reuse detection. */
@@ -183,8 +197,10 @@ export function createSessionController(
 
   function readCache(): SupabaseSession | undefined {
     try {
-      const parsed: unknown = JSON.parse(readFileSync(authConfig.sessionCachePath, 'utf8'));
-      return isSupabaseSession(parsed) ? parsed : undefined;
+      const { account: owner, ...cached } = JSON.parse(
+        readFileSync(authConfig.sessionCachePath, 'utf8'),
+      ) as Record<string, unknown>;
+      return owner === account && isSupabaseSession(cached) ? cached : undefined;
     } catch {
       // No cache yet, or one that is unreadable or not a session: sign in again.
       return undefined;
@@ -199,14 +215,19 @@ export function createSessionController(
       const temp = `${authConfig.sessionCachePath}.${process.pid}.tmp`;
       try {
         rmSync(temp, { force: true });
-        writeFileSync(temp, `${JSON.stringify(next)}\n`, { mode: 0o600, flag: 'wx' });
+        writeFileSync(temp, `${JSON.stringify({ ...next, account })}\n`, {
+          mode: 0o600,
+          flag: 'wx',
+        });
         renameSync(temp, authConfig.sessionCachePath);
       } catch (error) {
         rmSync(temp, { force: true });
         throw error;
       }
-    } catch {
-      // A read-only cache never blocks a sign-in that already succeeded.
+    } catch (error) {
+      // A read-only cache never blocks a sign-in that already succeeded, but every restart will
+      // sign in again: the operator should know.
+      console.error(`session_cache_not_written: ${errorMessage(error)}`);
     }
   }
 

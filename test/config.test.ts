@@ -205,6 +205,23 @@ it.each([
   expect(message).not.toContain(value);
 });
 
+it('talks plain http to the app only inside this machine or a private network', () => {
+  for (const url of [
+    'http://localhost:3000',
+    'http://app:3000',
+    'http://10.0.0.5',
+    'http://[fd00::1]',
+  ]) {
+    expect(loadConfig({ ...validEnv(), MANAWG_BASE_URL: url }).baseUrl).toBe(url);
+  }
+  expect(
+    thrownMessage(() => loadConfig({ ...validEnv(), MANAWG_BASE_URL: 'http://manawg.example' })),
+  ).toContain('MANAWG_BASE_URL must use https');
+  expect(
+    thrownMessage(() => loadConfig({ ...validEnv(), MANAWG_SUPABASE_URL: 'http://8.8.8.8' })),
+  ).toContain('MANAWG_SUPABASE_URL must use https');
+});
+
 it('narrows the tool list to MANAWG_TOOLSETS and keeps overview', () => {
   expect(loadConfig(validEnv()).toolsets).toBeUndefined();
   expect(loadConfig({ ...validEnv(), MANAWG_TOOLSETS: 'all' }).toolsets).toBeUndefined();

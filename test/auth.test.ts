@@ -15,6 +15,7 @@ import { ManaWgError } from '../src/app/errors.js';
 import {
   createSessionController,
   MAX_CHUNK_SIZE,
+  sessionCacheAccount,
   sessionCookiePairs,
 } from '../src/auth/session.js';
 import type { SupabaseAuthConfig } from '../src/config.js';
@@ -49,6 +50,11 @@ function authConfig(overrides: Partial<SupabaseAuthConfig> = {}): SupabaseAuthCo
     sessionCachePath: cachePath(),
     ...overrides,
   };
+}
+
+/** The cache file as the server writes it for `config`. */
+function cacheFile(session: Record<string, unknown>, config = authConfig()): string {
+  return JSON.stringify({ ...session, account: sessionCacheAccount(config) });
 }
 
 function freshSession(secondsFromNow = 3600): Record<string, unknown> {
@@ -130,18 +136,33 @@ it('signs in with the password grant and caches the session', async () => {
 it('reuses a cached session without any network call', async () => {
   const session = freshSession();
   const path = cachePath();
-  writeFileSync(path, JSON.stringify(session), { mode: 0o600 });
+  writeFileSync(path, cacheFile(session), { mode: 0o600 });
   const controller = createSessionController(authConfig({ sessionCachePath: path }), fetchMock);
 
   await expect(controller.cookieHeader()).resolves.toBe(cookieFor(session));
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+it('ignores a cached session of another account and signs in as the configured one', async () => {
+  const path = cachePath();
+  writeFileSync(path, cacheFile(freshSession(), authConfig({ email: 'previous@example.test' })), {
+    mode: 0o600,
+  });
+  fetchMock.mockResolvedValue(grantResponse(freshSession()));
+  const controller = createSessionController(authConfig({ sessionCachePath: path }), fetchMock);
+
+  await controller.cookieHeader();
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
 it('refreshes an expired cached session with its refresh token', async () => {
   const stale = { ...freshSession(-120), refresh_token: 'refresh-token-1' };
   const rotated = { ...freshSession(), refresh_token: 'refresh-token-2' };
   const path = cachePath();
-  writeFileSync(path, JSON.stringify(stale), { mode: 0o600 });
+  writeFileSync(path, cacheFile(stale, authConfig({ email: undefined, password: undefined })), {
+    mode: 0o600,
+  });
   fetchMock.mockResolvedValue(grantResponse(rotated));
   const controller = createSessionController(
     authConfig({ sessionCachePath: path, email: undefined, password: undefined }),
@@ -280,7 +301,7 @@ it('ingests chunked Set-Cookie headers from the app', async () => {
 
 it('refreshes with its own refresh token after invalidate and keeps the cache', async () => {
   const path = cachePath();
-  writeFileSync(path, JSON.stringify(freshSession()), { mode: 0o600 });
+  writeFileSync(path, cacheFile(freshSession()), { mode: 0o600 });
   fetchMock.mockResolvedValue(
     grantResponse({
       ...freshSession(),
@@ -305,7 +326,7 @@ it('refreshes with its own refresh token after invalidate and keeps the cache', 
 
 it('adopts a session a sibling rotated on invalidate and leaves the cache untouched', async () => {
   const path = cachePath();
-  writeFileSync(path, JSON.stringify(freshSession()), { mode: 0o600 });
+  writeFileSync(path, cacheFile(freshSession()), { mode: 0o600 });
   const controller = createSessionController(authConfig({ sessionCachePath: path }), fetchMock);
   await controller.cookieHeader();
 
@@ -314,7 +335,7 @@ it('adopts a session a sibling rotated on invalidate and leaves the cache untouc
     access_token: 'at-sibling',
     refresh_token: 'refresh-token-sibling',
   };
-  writeFileSync(path, JSON.stringify(rotated), { mode: 0o600 });
+  writeFileSync(path, cacheFile(rotated), { mode: 0o600 });
   const before = readFileSync(path, 'utf8');
 
   controller.invalidate();
@@ -344,7 +365,7 @@ it('does not replay the spent bootstrap token after invalidate', async () => {
 it('adopts the session a sibling process rotated instead of deleting it', async () => {
   const path = cachePath();
   const stale = { ...freshSession(-120), refresh_token: 'refresh-token-1' };
-  writeFileSync(path, JSON.stringify(stale), { mode: 0o600 });
+  writeFileSync(path, cacheFile(stale), { mode: 0o600 });
   const sibling = {
     ...freshSession(),
     access_token: 'at-sibling',
@@ -352,7 +373,7 @@ it('adopts the session a sibling process rotated instead of deleting it', async 
   };
   // The sibling rotates the token while this process' refresh with the old one is in flight.
   fetchMock.mockImplementation(async () => {
-    writeFileSync(path, JSON.stringify(sibling), { mode: 0o600 });
+    writeFileSync(path, cacheFile(sibling), { mode: 0o600 });
     return new Response('{}', { status: 400 });
   });
   const controller = createSessionController(authConfig({ sessionCachePath: path }), fetchMock);
@@ -368,12 +389,15 @@ it('keeps the winner of a refresh race when its session lands after the rejectio
   vi.useFakeTimers();
   try {
     const path = cachePath();
+    const viaToken = authConfig({
+      email: undefined,
+      password: undefined,
+      bootstrapRefreshToken: 'bootstrap-token',
+    });
     writeFileSync(
       path,
-      JSON.stringify({ ...freshSession(-120), refresh_token: 'refresh-token-1' }),
-      {
-        mode: 0o600,
-      },
+      cacheFile({ ...freshSession(-120), refresh_token: 'refresh-token-1' }, viaToken),
+      { mode: 0o600 },
     );
     const winner = {
       ...freshSession(),
@@ -382,7 +406,7 @@ it('keeps the winner of a refresh race when its session lands after the rejectio
     };
     // Supabase has already rotated the token for the sibling, which writes the cache 300 ms later.
     fetchMock.mockImplementation(async () => {
-      setTimeout(() => writeFileSync(path, JSON.stringify(winner), { mode: 0o600 }), 300);
+      setTimeout(() => writeFileSync(path, cacheFile(winner, viaToken), { mode: 0o600 }), 300);
       return new Response('{}', { status: 400 });
     });
     const controller = createSessionController(
@@ -423,7 +447,20 @@ it('reads the shared cache before signing in when it has no session of its own',
     access_token: 'at-sibling',
     refresh_token: 'refresh-token-2',
   };
-  writeFileSync(path, JSON.stringify(sibling), { mode: 0o600 });
+  writeFileSync(
+    path,
+    cacheFile(
+      sibling,
+      authConfig({
+        email: undefined,
+        password: undefined,
+        bootstrapRefreshToken: 'bootstrap-token',
+      }),
+    ),
+    {
+      mode: 0o600,
+    },
+  );
 
   const header = await controller.cookieHeader();
 
@@ -433,7 +470,7 @@ it('reads the shared cache before signing in when it has no session of its own',
 
 it('leaves the shared cache alone when the app clears the session cookie', async () => {
   const path = cachePath();
-  writeFileSync(path, JSON.stringify(freshSession()), { mode: 0o600 });
+  writeFileSync(path, cacheFile(freshSession()), { mode: 0o600 });
   const controller = createSessionController(authConfig({ sessionCachePath: path }), fetchMock);
   await controller.cookieHeader();
   const sibling = {
@@ -441,7 +478,7 @@ it('leaves the shared cache alone when the app clears the session cookie', async
     access_token: 'at-sibling',
     refresh_token: 'refresh-token-2',
   };
-  writeFileSync(path, JSON.stringify(sibling), { mode: 0o600 });
+  writeFileSync(path, cacheFile(sibling), { mode: 0o600 });
   const before = readFileSync(path, 'utf8');
 
   await controller.ingest(
@@ -455,7 +492,7 @@ it('leaves the shared cache alone when the app clears the session cookie', async
 
 it('does not take up a cached session whose refresh token was already refused', async () => {
   const path = cachePath();
-  writeFileSync(path, JSON.stringify({ ...freshSession(-120), refresh_token: 'refresh-dead' }), {
+  writeFileSync(path, cacheFile({ ...freshSession(-120), refresh_token: 'refresh-dead' }), {
     mode: 0o600,
   });
   fetchMock
