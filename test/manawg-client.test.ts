@@ -706,3 +706,38 @@ it('sends a DELETE without a body', async () => {
 
   expect(fetchMock.mock.calls[0]?.[1]?.body).toBeUndefined();
 });
+
+it.each(['text/html', 'text/csv', 'text/plain; name=json', 'application/octet-stream'])(
+  'rejects unexpected %s on a normal read',
+  async (contentType) => {
+    const client = createManaWgClient(
+      validConfig,
+      answering(SECRET, 200, { 'content-type': contentType }),
+    );
+    await expect(client.call({ path: ['dashboard'] })).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
+  },
+);
+
+it('marks a write with an HTML success page as unconfirmed without retrying', async () => {
+  const send = answering(SECRET, 200, { 'content-type': 'text/html' });
+  const client = createManaWgClient(validConfig, send);
+  await expect(client.call({ method: 'POST', path: ['expenses'], body: {} })).rejects.toMatchObject(
+    {
+      code: 'invalid_response',
+      unconfirmed: true,
+    },
+  );
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it('rejects HTML even for a CSV export', async () => {
+  const client = createManaWgClient(
+    validConfig,
+    answering(SECRET, 200, { 'content-type': 'text/html' }),
+  );
+  await expect(client.call({ path: ['export'], query: { format: 'csv' } })).rejects.toMatchObject({
+    code: 'invalid_response',
+  });
+});

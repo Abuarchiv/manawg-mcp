@@ -46,7 +46,9 @@ You need Node.js 24 and pnpm 9 to run from source.
    ```
 
    It reads `~/.config/manawg-mcp/env`, or the file named by `MANAWG_ENV_FILE`. Variables already
-   set in the shell take precedence.
+   set in the shell take precedence. A failed sign-in stops the remaining probes so the same
+   credentials are not tried once per route. The check reports probe status without printing
+   response bodies or any part of the flat code.
 
 Unit tests, lint and typecheck never need credentials.
 

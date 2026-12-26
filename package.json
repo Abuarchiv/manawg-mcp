@@ -22,7 +22,7 @@
     "lint:fix": "biome check --write .",
     "hosted-check": "node scripts/hosted-check.ts",
     "live-check": "node scripts/live-check.mjs",
-    "smoke": "node scripts/smoke-stdio.mjs",
+    "smoke": "node scripts/smoke-stdio.mjs && node scripts/smoke-live-check.mjs",
     "build": "rm -rf dist && tsc -p tsconfig.build.json"
   },
   "devDependencies": {
