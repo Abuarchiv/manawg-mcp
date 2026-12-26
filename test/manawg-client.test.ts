@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { bearerCredentials, createManaWgClient, sessionCredentials } from '../src/app/client.js';
-import { ManaWgError } from '../src/app/errors.js';
+import { describeError, ManaWgError } from '../src/app/errors.js';
 import {
   createSessionController,
   type SessionController,
@@ -782,3 +782,87 @@ it('forgets the only flat after an unconfirmed flat creation', async () => {
     code: 'wg_code_required',
   });
 });
+
+it.each(['internal_error', 'idempotency_retryable'])(
+  'does not assume a 503 with %s rejected the write',
+  async (code) => {
+    const client = createManaWgClient(validConfig, answering({ code }, 503), undefined, {
+      retryDelaysMs: [],
+    });
+    await expect(client.call({ path: ['expenses'], method: 'POST' })).rejects.toMatchObject({
+      code,
+      unconfirmed: true,
+    });
+  },
+);
+
+it('preserves uncertainty across a proxy 503 followed by a busy rejection', async () => {
+  const send = answering({ code: 'busy_retry' }, 503).mockResolvedValueOnce(
+    new Response('unavailable', { status: 503 }),
+  );
+  const client = createManaWgClient(validConfig, send, undefined, { retryDelaysMs: [1] });
+  await expect(
+    client.call({ path: ['shopping'], method: 'POST', replay: true }),
+  ).rejects.toMatchObject({ code: 'busy_retry', unconfirmed: true });
+});
+
+it.each(['not_found', 'member_not_found', 'item_not_found'])(
+  'does not confirm an expense deletion from an unrelated 404 (%s)',
+  async (code) => {
+    const send = answering({ code }, 404).mockRejectedValueOnce(new Error('lost'));
+    const client = createManaWgClient(validConfig, send, undefined, { retryDelaysMs: [1] });
+    await expect(client.call({ path: ['expenses', 'e1'], method: 'DELETE' })).rejects.toMatchObject(
+      { code, unconfirmed: true },
+    );
+  },
+);
+
+it('does not infer a deleted reaction from a missing parent message', async () => {
+  const send = answering({ code: 'message_not_found' }, 404).mockRejectedValueOnce(
+    new Error('lost'),
+  );
+  const client = createManaWgClient(validConfig, send, undefined, { retryDelaysMs: [1] });
+  await expect(
+    client.call({ path: ['chat', 'messages', 'm1', 'reactions'], method: 'DELETE' }),
+  ).rejects.toMatchObject({ code: 'message_not_found', unconfirmed: true });
+});
+
+it('keeps the first lost reply in the guidance when a retry cannot connect', async () => {
+  const send = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new Error('lost'))
+    .mockRejectedValueOnce(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }));
+  const client = createManaWgClient(validConfig, send, undefined, { retryDelaysMs: [1] });
+  const failure = await client
+    .call({ path: ['expenses'], method: 'POST', replay: true })
+    .catch((error: unknown) => error);
+  expect(failure).toMatchObject({ code: 'upstream_unreachable', unconfirmed: true });
+  expect(describeError(failure)).toBe(
+    'ManaWG request failed: upstream_unreachable (the change may already be saved: read it back before trying again)',
+  );
+});
+
+it('recognizes a missing comment after losing the delete reply', async () => {
+  const send = answering({ error: 'comment_not_found' }, 404).mockRejectedValueOnce(
+    new Error('lost'),
+  );
+  const client = createManaWgClient(validConfig, send, undefined, { retryDelaysMs: [1] });
+  await expect(
+    client.call({ path: ['announcements', 'a1', 'comments', 'c1'], method: 'DELETE' }),
+  ).resolves.toEqual({ deleted: true, alreadyGone: true });
+});
+
+it('discards a stalled HTML 503 without waiting for the body before retrying', async () => {
+  const cancel = vi.fn();
+  const response = new Response(new ReadableStream({ cancel }), {
+    status: 503,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '0' },
+  });
+  const send = answering({ saved: true }).mockResolvedValueOnce(response);
+  const client = createManaWgClient(validConfig, send);
+  await expect(client.call({ path: ['expenses'], method: 'POST', replay: true })).resolves.toEqual({
+    saved: true,
+  });
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledTimes(2);
+}, 1500);

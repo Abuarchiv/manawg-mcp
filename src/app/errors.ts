@@ -73,15 +73,16 @@ export function describeError(error: unknown): string {
   if (!(error instanceof ManaWgError)) {
     return SAFE_ERROR_MESSAGE;
   }
-  const hints = [
-    error.unconfirmed
-      ? 'the change may already be saved: read it back before trying again'
-      : undefined,
-    nextStep(error.code),
-  ].filter(Boolean);
+  // The final attempt can fail before sending even though a previous attempt reached the app.
+  const hint =
+    error.code === 'idempotency_response_unavailable' && error.status === 409
+      ? 'the write was saved but its response is unavailable: read it back and do not repeat it'
+      : error.unconfirmed
+        ? 'the change may already be saved: read it back before trying again'
+        : nextStep(error.code);
   const retry =
     error.retryAfterSeconds === undefined ? '' : ` retry_after_s=${error.retryAfterSeconds}`;
-  return `${error.message}${hints.map((hint) => ` (${hint})`).join('')}${retry}`;
+  return `${error.message}${hint ? ` (${hint})` : ''}${retry}`;
 }
 
 export function errorMessage(error: unknown): string {

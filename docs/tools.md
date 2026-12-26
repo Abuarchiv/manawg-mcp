@@ -279,14 +279,16 @@ Failures carry no upstream message, URL or credential. A tool error reads
   `shopping_item_duplicate`. Otherwise the HTTP status decides: `401` gives `auth_required`, `403`
   `access_denied`, `404` `not_found`, `429` `too_many_requests`, `5xx` `internal_error` and any
   other status `upstream_http_<status>`.
-- Without a usable answer the code is `upstream_unreachable` (the request never left, nothing
-  changed), `upstream_network_error` or `timeout` (the answer was lost), `auth_failed` (sign-in
+- Without a usable answer the code is `upstream_unreachable` (the last attempt could not
+  connect), `upstream_network_error` or `timeout` (the answer was lost), `auth_failed` (sign-in
   failed) or `invalid_response`. The server itself raises `wg_code_required`, `no_wg_membership`,
   `confirmation_declined` and `confirmation_unavailable`.
 - Codes the agent can act on add the next step in brackets, for example a `*_changed` conflict
   says to read again, and `wg_code_required` says to call `flat_list`.
-- A write whose answer was lost, or that failed with a `5xx` other than `503`, adds that the change
-  may already be saved and should be read back before trying again.
+- A write whose answer was lost, or that failed with a `5xx` other than `503 busy_retry`, adds that the change
+  may already be saved and should be read back before trying again. This warning still applies
+  if a later attempt could not connect. A `409 idempotency_response_unavailable` means the write
+  was saved but the app cannot replay its response. Read it back and do not repeat it.
 - A `429` or `503` with `Retry-After` adds `retry_after_s=<n>`.
 - Invalid arguments are rejected by the MCP layer before any request is sent.
 
@@ -299,7 +301,8 @@ per call and 10 seconds per attempt:
   is sent once.
 - A `429` is retried for every method, since the app refused it before doing anything. A `429` or
   `503` that asks for more than 2 seconds is not slept out but returned at once.
-- A retried `DELETE` that finds the row gone answers `{ "deleted": true, "alreadyGone": true }`.
+- After a lost answer, a retried `DELETE` returns `{ "deleted": true, "alreadyGone": true }` only
+  when the app reports the specific target missing. A generic `404` does not confirm deletion.
 
 ## Not exposed on purpose
 
