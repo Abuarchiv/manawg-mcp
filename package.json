@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
+    "hosted-check": "node scripts/hosted-check.ts",
     "live-check": "node scripts/live-check.mjs",
     "smoke": "node scripts/smoke-stdio.mjs",
     "build": "rm -rf dist && tsc -p tsconfig.build.json"

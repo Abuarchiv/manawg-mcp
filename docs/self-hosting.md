@@ -240,8 +240,10 @@ documents. To run it in front of your own ManaWG instance:
 4. Set `NEXT_PUBLIC_MCP_URL` to the same URL in the app, so its settings show users the address
    and the agents they connected.
 
-Check it with `curl https://mcp.manawg.example/health` and a `POST` to `/mcp` without a token,
-which must answer `401` with a `resource_metadata` link.
+Run `pnpm hosted-check https://mcp.manawg.example/mcp` from the checkout. Omit the URL to
+check the public ManaWG server. The check needs no build or account. It verifies health,
+readiness, the expected `401` on an anonymous MCP request and both OAuth discovery documents.
+It exits with a nonzero status on failure. A pass does not verify sign-in or access to flat data.
 
 The Vercel entry refuses session mode: functions share no disk, so a rotating refresh token would
 be lost between instances.

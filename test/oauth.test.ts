@@ -7,6 +7,7 @@ import {
   SignJWT,
 } from 'jose';
 import { beforeAll, expect, it, vi } from 'vitest';
+import { checkHosted } from '../scripts/hosted-check.js';
 import { supabaseTokenVerifier } from '../src/auth/oauth.js';
 import { type AppConfig, loadConfig, type OAuthConfig } from '../src/config.js';
 import { type RunningHttpServer, startHttpServer } from '../src/http/node.js';
@@ -240,4 +241,32 @@ it('reports an unreachable key set as a server error, not as a bad token', async
   await expect(verifier.verifyAccessToken(await token())).rejects.toMatchObject({
     code: 'server_error',
   });
+});
+
+it('checks hosted discovery without a login or any app calls', async () => {
+  const { base, upstream, metadataFetch } = await startHosted();
+  const send: typeof fetch = (input, init) => {
+    const url = new URL(String(input));
+    expect(url.origin).toBe(new URL(RESOURCE).origin);
+    return fetch(base + url.pathname, init);
+  };
+  await checkHosted(RESOURCE, send);
+  expect(upstream).toEqual([]);
+  expect(metadataFetch).toHaveBeenCalledOnce();
+  for (const [path, response, message] of [
+    ['/ready', Response.json({ ready: false }, { status: 503 }), /503/],
+    ['/mcp', new Response(null, { status: 401 }), /challenge/],
+    ['/mcp', Response.json({}), /expected 401/],
+    [
+      '/.well-known/oauth-authorization-server',
+      Response.json({ issuer: 'https://other.example' }),
+      /issuer/,
+    ],
+  ] as const) {
+    await expect(
+      checkHosted(RESOURCE, (input, init) =>
+        new URL(String(input)).pathname === path ? Promise.resolve(response) : send(input, init),
+      ),
+    ).rejects.toThrow(message);
+  }
 });
