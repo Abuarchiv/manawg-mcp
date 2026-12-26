@@ -24,6 +24,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
+<p align="center">
+  <a href="https://manawg.com/en/ai-assistant"><img src="docs/cover.webp" alt="ManaWG MCP: your shared flat, for your AI assistant. A white engraving of a messenger with doves that carry letters, on green."></a>
+</p>
+
 [ManaWG](https://github.com/Abuarchiv/manawg) is the free, open-source app for shared flats
 (*WG*, from the German *Wohngemeinschaft*). This server lets an assistant work with your flat the
 way you do in the app: it reads what is due, books what you just paid, puts milk on the list, and
