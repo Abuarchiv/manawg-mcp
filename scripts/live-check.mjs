@@ -10,13 +10,6 @@ import { ManaWgError } from '../dist/app/errors.js';
 import { createSessionController } from '../dist/auth/session.js';
 import { loadConfig } from '../dist/config.js';
 
-function mask(value) {
-  if (!value) {
-    return '<unset>';
-  }
-  return `${value.slice(0, 2)}***${value.slice(-1)}`;
-}
-
 function describe(error) {
   if (error instanceof ManaWgError) {
     return `code=${error.code} status=${error.status}`;
@@ -51,11 +44,9 @@ if (config.auth.mode !== 'session') {
   process.exit(1);
 }
 
-console.log(`env_file: ${loaded ? 'loaded' : 'missing'} path=${envPath}`);
+console.log(`env_file: ${loaded ? 'loaded' : 'missing'}`);
 console.log(`base_url: ${new URL(config.baseUrl).host}`);
-console.log(
-  `wg_code: ${config.defaultWgCode ? mask(config.defaultWgCode) : 'only flat of the account'}`,
-);
+console.log(`wg_code: ${config.defaultWgCode ? 'configured' : 'only flat of the account'}`);
 console.log(`auth_mode: ${config.auth.bootstrapRefreshToken ? 'refresh_token' : 'password'}`);
 console.log(
   `confirmation: ${config.allowDestructive ? 'skipped (MANAWG_ALLOW_DESTRUCTIVE)' : 'asked through the client'}`,
@@ -64,25 +55,34 @@ console.log(
 const auth = createSessionController(config.auth);
 const client = createManaWgClient(config, fetch, sessionCredentials(auth));
 
-async function reach(url, headers = {}) {
+async function reach(url, { headers, expectJson = false } = {}) {
   const response = await fetch(url, {
     headers,
     redirect: 'manual',
     signal: AbortSignal.timeout(15_000),
   });
-  if (response.status >= 500) {
+  if (response.status >= 400 || (expectJson && !response.ok)) {
     throw new ManaWgError(`upstream_http_${response.status}`, response.status);
   }
-  return `status=${response.status}`;
+  if (expectJson) {
+    const body = await response.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new ManaWgError('invalid_response', response.status);
+    }
+  }
 }
 
 const probes = [
   ['app_reachable', () => reach(config.baseUrl)],
   [
     'supabase_reachable',
-    () => reach(`${config.auth.url}/auth/v1/health`, { apikey: config.auth.publishableKey }),
+    () =>
+      reach(`${config.auth.url}/auth/v1/health`, {
+        headers: { apikey: config.auth.publishableKey },
+        expectJson: true,
+      }),
   ],
-  ['session', async () => `${(await auth.cookieHeader()).length} chars`],
+  ['session', () => auth.cookieHeader()],
   ['flat_list', () => client.call({ path: ['mine'], scope: 'account' })],
   ['flat_get', () => client.call({ path: [] })],
   ['dashboard', () => client.call({ path: ['dashboard'] })],
@@ -100,12 +100,18 @@ const probes = [
 let failed = false;
 for (const [name, run] of probes) {
   try {
-    const result = await run();
-    const detail = typeof result === 'string' ? result : `${JSON.stringify(result).length} bytes`;
-    console.log(`${name}: ok ${detail}`);
+    await run();
+    console.log(`${name}: ok`);
   } catch (error) {
     failed = true;
     console.error(`${name}: failed ${describe(error)}`);
+    if (
+      name === 'session' ||
+      (error instanceof ManaWgError && ['auth_failed', 'auth_required'].includes(error.code))
+    ) {
+      console.error('Skipping remaining probes because sign-in failed.');
+      break;
+    }
   }
 }
 

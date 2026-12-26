@@ -180,8 +180,8 @@ function jsonResponse(body: unknown): Response {
   });
 }
 
-/** Reads a successful body: JSON, an empty body as `{}`, anything else as `{ contentType, content }`. */
-async function decodeSuccess(response: Response): Promise<unknown> {
+/** Reads a successful body: JSON, an empty body as `{}`, or an explicit CSV export. */
+async function decodeSuccess(response: Response, request?: WgRequest): Promise<unknown> {
   const contentType = response.headers.get('content-type');
   let text: string;
   try {
@@ -189,9 +189,21 @@ async function decodeSuccess(response: Response): Promise<unknown> {
   } catch {
     throw new ManaWgError('invalid_response', response.status);
   }
-  // The CSV export is the one non-JSON body; a missing content type is read as JSON.
-  if (contentType && !/\bjson\b/i.test(contentType)) {
+  const mediaType = contentType?.split(';', 1)[0]?.trim().toLowerCase();
+  if (
+    request?.query?.format === 'csv' &&
+    request.query.summary !== 'counts' &&
+    request.scope !== 'account' &&
+    (request.method ?? 'GET') === 'GET' &&
+    request.path.length === 1 &&
+    request.path[0] === 'export'
+  ) {
+    if (mediaType !== 'text/csv') throw new ManaWgError('invalid_response', response.status);
     return { contentType, content: text };
+  }
+  // An upstream proxy may return an HTML login or maintenance page with status 200.
+  if (mediaType && mediaType !== 'application/json' && !mediaType.endsWith('+json')) {
+    throw new ManaWgError('invalid_response', response.status);
   }
   if (text === '') {
     return {};
@@ -204,9 +216,9 @@ async function decodeSuccess(response: Response): Promise<unknown> {
 }
 
 /** Turns a response into its payload, or throws a sanitized `ManaWgError`. */
-async function decode(response: Response): Promise<unknown> {
+async function decode(response: Response, request?: WgRequest): Promise<unknown> {
   if (response.ok) {
-    return decodeSuccess(response);
+    return decodeSuccess(response, request);
   }
   const payload = await response.json().catch(() => undefined);
   const seconds =
@@ -467,7 +479,8 @@ export function createManaWgClient(
       const idempotencyKey = isWrite ? randomUUID() : undefined;
       const state = { unconfirmed: false };
       try {
-        const payload = await decode(await send(request, wgCode, deadline, idempotencyKey, state));
+        const response = await send(request, wgCode, deadline, idempotencyKey, state);
+        const payload = await decode(response, request);
         if (request.scope === 'account' && isWrite) {
           // A new flat (flat_create) means the account may no longer have just one.
           onlyWgStore.delete(onlyWgKey);
