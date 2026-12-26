@@ -1,4 +1,11 @@
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+
+function isHttps(value: unknown) {
+  if (typeof value !== 'string' || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' && !url.username && !url.password && !url.hash;
+}
 
 // Only contact the supplied origin. Never follow redirects or URLs from discovery documents.
 export async function checkHosted(endpoint: string, send = fetch) {
@@ -7,6 +14,7 @@ export async function checkHosted(endpoint: string, send = fetch) {
     url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash,
     'Expected a public HTTPS endpoint without credentials, query or fragment',
   );
+  url.pathname = url.pathname.replace(/\/+$/, '');
   async function request(path: string, status = 200, init?: RequestInit) {
     const response = await send(new URL(url.origin + path), {
       ...init,
@@ -51,16 +59,17 @@ export async function checkHosted(endpoint: string, send = fetch) {
   assert(resource.resource === url.href, 'Discovery advertises a different MCP endpoint');
   const issuer = await document('/.well-known/oauth-authorization-server');
   assert(
-    typeof issuer.issuer === 'string' &&
-      URL.canParse(issuer.issuer) &&
-      new URL(issuer.issuer).protocol === 'https:' &&
+    isHttps(issuer.issuer) &&
       Array.isArray(resource.authorization_servers) &&
       resource.authorization_servers.includes(issuer.issuer),
     'OAuth issuer does not match the protected resource',
   );
+  for (const field of ['authorization_endpoint', 'token_endpoint']) {
+    assert(isHttps(issuer[field]), `Missing or invalid OAuth ${field}`);
+  }
 }
 
-if (import.meta.main) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     await checkHosted(process.argv[2] ?? 'https://mcp.manawg.com/mcp');
     console.log(
