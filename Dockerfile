@@ -33,6 +33,7 @@ RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
 # The application stays owned by root, so the server can write only /data.
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/dist ./dist
+COPY public ./public
 COPY --from=build /app/node_modules ./node_modules
 USER manawg
 

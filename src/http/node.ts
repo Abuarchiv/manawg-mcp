@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
@@ -23,6 +24,17 @@ export type RunningHttpServer = {
   /** Reports `/ready` as 503 for the drain window, then stops accepting and closes connections. */
   close: () => Promise<void>;
 };
+
+// Clients take the server's icon from its domain. Vercel serves public/ itself, Node does not.
+const ICONS = new Map(
+  [
+    ['/favicon.ico', 'image/x-icon'],
+    ['/favicon.svg', 'image/svg+xml'],
+  ].map(([path, type]) => [
+    path,
+    { type, body: readFileSync(new URL(`../../public${path}`, import.meta.url)) },
+  ]),
+);
 
 function toWebRequest(request: IncomingMessage, response: ServerResponse, url: URL): Request {
   const method = request.method ?? 'GET';
@@ -71,6 +83,12 @@ export function startHttpServer(options: HttpServerOptions): Promise<RunningHttp
     localOnly: options.localOnly ?? (options.auth.kind === 'open' && isLoopbackHost(options.host)),
   });
   const server = createServer((request, response) => {
+    const icon = request.method === 'GET' && ICONS.get(request.url ?? '');
+    if (icon) {
+      response.writeHead(200, { 'content-type': icon.type, 'cache-control': 'max-age=86400' });
+      response.end(icon.body);
+      return;
+    }
     let webRequest: Request;
     try {
       const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
