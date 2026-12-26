@@ -232,3 +232,21 @@ it('asks for wgCode when the account has several flats, then serves each flat it
   ]);
   expect(await h.callError('shopping_list', { wgCode: 'nope' })).toContain('wgCode');
 });
+
+it('requires a choice before writing after joining a second flat outside MCP', async () => {
+  const h = await harness({ defaultWgCode: null, credentials: 'bearer' });
+  await h.call('shopping_list');
+  h.app.state.wgs.push(SECOND_WG_CODE);
+  expect(await h.callError('shopping_add', { name: 'Milch' })).toContain('wg_code_required');
+  expect(h.app.seen.every((entry) => entry.method === 'GET')).toBe(true);
+  await h.call('shopping_add', { name: 'Milch', wgCode: SECOND_WG_CODE });
+  expect(h.app.seen.at(-1)?.path).toBe(`/api/wg/${SECOND_WG_CODE}/shopping`);
+});
+
+it('stops using a cached flat after flat_list shows a second membership', async () => {
+  const h = await harness({ defaultWgCode: null });
+  await h.call('shopping_list');
+  h.app.state.wgs.push(SECOND_WG_CODE);
+  expect((await h.call('flat_list')).wgs).toHaveLength(2);
+  expect(await h.callError('shopping_list')).toContain('wg_code_required');
+});

@@ -749,3 +749,36 @@ it('accepts JSON counts even when the export format is CSV', async () => {
     client.call({ path: ['export'], query: { format: 'csv', summary: 'counts' } }),
   ).resolves.toEqual(counts);
 });
+
+it.each([
+  [{ wgs: [{ code: 'K7Q2M9XD' }, {}] }, 'wg_code_required'],
+  [{ wgs: [{ code: 'invalid' }] }, 'invalid_response'],
+  [{ wgs: [] }, 'no_wg_membership'],
+  [{}, 'invalid_response'],
+] as const)(
+  'does not send a write with an ambiguous or missing membership: %j',
+  async (payload, code) => {
+    const send = answering(payload);
+    const client = createManaWgClient(configWithoutDefault, send);
+    await expect(client.call({ path: ['shopping'], method: 'POST' })).rejects.toMatchObject({
+      code,
+      unconfirmed: false,
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(String(send.mock.calls[0]?.[0])).toMatch(/\/mine$/);
+  },
+);
+
+it('forgets the only flat after an unconfirmed flat creation', async () => {
+  const send = lookupFetch();
+  const client = createManaWgClient(configWithoutDefault, send);
+  await client.call({ path: ['shopping'] });
+  send.mockResolvedValueOnce(new Response('<html/>', { headers: { 'content-type': 'text/html' } }));
+  await expect(client.call({ scope: 'account', method: 'POST', path: [] })).rejects.toMatchObject({
+    unconfirmed: true,
+  });
+  send.mockResolvedValueOnce(jsonResponse({ wgs: [{ code: 'K7Q2M9XD' }, { code: 'H4N8R2TB' }] }));
+  await expect(client.call({ path: ['shopping'] })).rejects.toMatchObject({
+    code: 'wg_code_required',
+  });
+});
