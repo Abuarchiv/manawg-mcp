@@ -58,3 +58,15 @@ it('lets the codes that only tools reach through the app pass, and nothing else'
   expect(isSafeCode('<script>')).toBe(false);
   expect(isSafeCode(undefined)).toBe(false);
 });
+
+it('never says nothing changed after an earlier attempt lost its answer', () => {
+  const message = describeError(new ManaWgError('upstream_unreachable', 0, { unconfirmed: true }));
+  expect(message).toContain('read it back');
+  expect(message).not.toContain('nothing was changed');
+});
+
+it('does not advise repeating a committed write whose response cannot be replayed', () => {
+  expect(
+    describeError(new ManaWgError('idempotency_response_unavailable', 409, { unconfirmed: true })),
+  ).toContain('do not repeat');
+});

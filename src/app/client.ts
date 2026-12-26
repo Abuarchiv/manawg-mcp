@@ -173,6 +173,36 @@ function safeCode(payload: unknown, status: number): string {
   return `upstream_http_${status}`;
 }
 
+// Only a missing target confirms the desired state. A proxy 404 or a missing parent does not.
+const MISSING_DELETE_TARGET = new Map([
+  ['absences/:id', 'absence_not_found'],
+  ['announcements/:id', 'announcement_not_found'],
+  ['announcements/:id/comments/:id', 'comment_not_found'],
+  ['calendar-subscription', 'calendar_subscription_not_found'],
+  ['chat/messages/:id', 'message_not_found'],
+  ['chores/:id', 'chore_not_found'],
+  ['events/:id', 'event_not_found'],
+  ['expenses/:id', 'expense_not_found'],
+  ['imports/:id', 'import_not_found'],
+  ['inventory/:id', 'item_not_found'],
+  ['invites/:id', 'invite_not_found'],
+  ['payments/manual/:id', 'payment_not_found'],
+  ['recurring-expenses', 'recurring_expense_not_found'],
+  ['shopping/:id', 'item_not_found'],
+]);
+
+function missingDeleteTarget(path: string[], code: string): boolean {
+  const pattern = path.map((segment, index) => {
+    if (path[0] === 'announcements' && index === 1) return ':id';
+    return index > 0 && index === path.length - 1 ? ':id' : segment;
+  });
+  return MISSING_DELETE_TARGET.get(pattern.join('/')) === code;
+}
+
+function uncertainServerError(status: number, code: string): boolean {
+  return status >= 500 && !(status === 503 && code === 'busy_retry');
+}
+
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -403,9 +433,9 @@ export function createManaWgClient(
       }
 
       if (state.unconfirmed && request.method === 'DELETE' && response.status === 404) {
-        // The row is gone after an attempt whose answer was lost: that attempt deleted it.
+        // A retry can establish that the target is gone, but not who deleted it.
         const code = safeCode(await peekJson(response), response.status);
-        if (code !== 'wg_not_found') {
+        if (missingDeleteTarget(request.path, code)) {
           await discard(response);
           return jsonResponse({ deleted: true, alreadyGone: true });
         }
@@ -415,9 +445,10 @@ export function createManaWgClient(
       if (delay === undefined || (response.status !== 429 && !repeatable(request))) {
         return response;
       }
-      // A 429 or 503 is the app turning the request away before doing anything.
-      if (response.status !== 429 && response.status !== 503) {
-        state.unconfirmed ||= (request.method ?? 'GET') !== 'GET';
+      // Only the app's busy_retry identifies a lock timeout. A proxy can also return 503.
+      if (!state.unconfirmed && (request.method ?? 'GET') !== 'GET' && response.status >= 500) {
+        const code = response.status === 503 ? safeCode(await peekJson(response), 503) : '';
+        state.unconfirmed = uncertainServerError(response.status, code);
       }
       await discard(response);
       if (delay > 0) {
@@ -494,10 +525,8 @@ export function createManaWgClient(
         if (MEMBERSHIP_GONE_CODES.has(error.code)) {
           onlyWgStore.delete(onlyWgKey);
         }
-        // A 503 is the app's own "busy, nothing done"; other 5xx may come after the commit, and a
-        // success whose body could not be read was applied.
         const lateFailure =
-          (error.status >= 500 && error.status !== 503) ||
+          uncertainServerError(error.status, error.code) ||
           (error.code === 'invalid_response' && error.status >= 200 && error.status < 300);
         if (isWrite && !error.unconfirmed && (state.unconfirmed || lateFailure)) {
           throw new ManaWgError(error.code, error.status, {
