@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The server icon and favicon now show the white ManaWG mark on green.
+
 ## 1.0.0 (2026-12-25)
 
 The server moves to MCP 2026-07-28 and a stable tool surface: tool names do not change within a
