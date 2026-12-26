@@ -30,6 +30,10 @@ const server = createServer((req, res) => {
     reads++;
     res.end(JSON.stringify('private-response'));
     return;
+  } else if (scenario === 'html' && req.url === '/auth/v1/health') {
+    res.setHeader('content-type', 'text/html');
+    res.end('<html>private-response</html>');
+    return;
   } else if (scenario === 'unhealthy' && req.url === '/auth/v1/health') {
     res.statusCode = 403;
   }
@@ -39,7 +43,7 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
-  for (const mode of ['rejected', 'unhealthy', 'healthy']) {
+  for (const mode of ['rejected', 'unhealthy', 'html', 'healthy']) {
     scenario = mode;
     attempts = 0;
     reads = 0;
@@ -71,6 +75,7 @@ try {
     } else {
       assert.match(output, /recurring: ok/);
       assert(reads > 0);
+      if (mode === 'html') assert.match(output, /supabase_reachable: failed .*invalid_response/);
       if (mode === 'unhealthy') assert.match(output, /supabase_reachable: failed .*status=403/);
     }
     assert.doesNotMatch(

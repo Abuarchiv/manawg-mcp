@@ -741,3 +741,11 @@ it('rejects HTML even for a CSV export', async () => {
     code: 'invalid_response',
   });
 });
+
+it('accepts JSON counts even when the export format is CSV', async () => {
+  const counts = { counts: { expenses: 2 } };
+  const client = createManaWgClient(validConfig, answering(counts));
+  await expect(
+    client.call({ path: ['export'], query: { format: 'csv', summary: 'counts' } }),
+  ).resolves.toEqual(counts);
+});

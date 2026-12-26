@@ -192,6 +192,7 @@ async function decodeSuccess(response: Response, request?: WgRequest): Promise<u
   const mediaType = contentType?.split(';', 1)[0]?.trim().toLowerCase();
   if (
     request?.query?.format === 'csv' &&
+    request.query.summary !== 'counts' &&
     request.scope !== 'account' &&
     (request.method ?? 'GET') === 'GET' &&
     request.path.length === 1 &&

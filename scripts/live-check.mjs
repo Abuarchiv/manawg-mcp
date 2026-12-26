@@ -55,14 +55,20 @@ console.log(
 const auth = createSessionController(config.auth);
 const client = createManaWgClient(config, fetch, sessionCredentials(auth));
 
-async function reach(url, headers = {}) {
+async function reach(url, { headers, expectJson = false } = {}) {
   const response = await fetch(url, {
     headers,
     redirect: 'manual',
     signal: AbortSignal.timeout(15_000),
   });
-  if (response.status >= 400 || (headers.apikey && !response.ok)) {
+  if (response.status >= 400 || (expectJson && !response.ok)) {
     throw new ManaWgError(`upstream_http_${response.status}`, response.status);
+  }
+  if (expectJson) {
+    const body = await response.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new ManaWgError('invalid_response', response.status);
+    }
   }
 }
 
@@ -70,7 +76,11 @@ const probes = [
   ['app_reachable', () => reach(config.baseUrl)],
   [
     'supabase_reachable',
-    () => reach(`${config.auth.url}/auth/v1/health`, { apikey: config.auth.publishableKey }),
+    () =>
+      reach(`${config.auth.url}/auth/v1/health`, {
+        headers: { apikey: config.auth.publishableKey },
+        expectJson: true,
+      }),
   ],
   ['session', () => auth.cookieHeader()],
   ['flat_list', () => client.call({ path: ['mine'], scope: 'account' })],
