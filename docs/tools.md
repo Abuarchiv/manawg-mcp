@@ -279,8 +279,8 @@ Failures carry no upstream message, URL or credential. A tool error reads
   `shopping_item_duplicate`. Otherwise the HTTP status decides: `401` gives `auth_required`, `403`
   `access_denied`, `404` `not_found`, `429` `too_many_requests`, `5xx` `internal_error` and any
   other status `upstream_http_<status>`.
-- Without a usable answer the code is `upstream_unreachable` (the request never left, nothing
-  changed), `upstream_network_error` or `timeout` (the answer was lost), `auth_failed` (sign-in
+- Without a usable answer the code is `upstream_unreachable` (the last attempt could not
+  connect), `upstream_network_error` or `timeout` (the answer was lost), `auth_failed` (sign-in
   failed) or `invalid_response`. The server itself raises `wg_code_required`, `no_wg_membership`,
   `confirmation_declined` and `confirmation_unavailable`.
 - Codes the agent can act on add the next step in brackets, for example a `*_changed` conflict

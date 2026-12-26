@@ -447,7 +447,12 @@ export function createManaWgClient(
       }
       // Only the app's busy_retry identifies a lock timeout. A proxy can also return 503.
       if (!state.unconfirmed && (request.method ?? 'GET') !== 'GET' && response.status >= 500) {
-        const code = response.status === 503 ? safeCode(await peekJson(response), 503) : '';
+        // Do not wait for an HTML error page to finish before retrying.
+        const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+        const code =
+          response.status === 503 && (type === 'application/json' || type?.endsWith('+json'))
+            ? safeCode(await response.json().catch(() => undefined), 503)
+            : '';
         state.unconfirmed = uncertainServerError(response.status, code);
       }
       await discard(response);

@@ -851,3 +851,18 @@ it('recognizes a missing comment after losing the delete reply', async () => {
     client.call({ path: ['announcements', 'a1', 'comments', 'c1'], method: 'DELETE' }),
   ).resolves.toEqual({ deleted: true, alreadyGone: true });
 });
+
+it('discards a stalled HTML 503 without waiting for the body before retrying', async () => {
+  const cancel = vi.fn();
+  const response = new Response(new ReadableStream({ cancel }), {
+    status: 503,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '0' },
+  });
+  const send = answering({ saved: true }).mockResolvedValueOnce(response);
+  const client = createManaWgClient(validConfig, send);
+  await expect(client.call({ path: ['expenses'], method: 'POST', replay: true })).resolves.toEqual({
+    saved: true,
+  });
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledTimes(2);
+}, 1500);
