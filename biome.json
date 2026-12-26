@@ -27,6 +27,6 @@
     }
   },
   "files": {
-    "includes": ["**/*.{ts,mjs,js,json}", "!**/node_modules", "!**/dist"]
+    "includes": ["**/*.{ts,mjs,js,json}", "!**/node_modules", "!**/dist", "!!.worktrees"]
   }
 }
