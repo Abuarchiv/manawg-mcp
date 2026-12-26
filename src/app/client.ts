@@ -254,13 +254,17 @@ const sharedOnlyWg = new Map<string, OnlyWgEntry>();
 const MEMBERSHIP_GONE_CODES = new Set(['not_a_member', 'member_deactivated', 'wg_not_found']);
 
 function onlyWgCode(payload: unknown): string {
-  const wgs = isRecord(payload) && Array.isArray(payload.wgs) ? payload.wgs : [];
-  const codes = wgs.flatMap((wg) => (isRecord(wg) && typeof wg.code === 'string' ? [wg.code] : []));
-  const [code] = codes;
-  if (code && codes.length === 1) {
-    return code;
+  if (!isRecord(payload) || !Array.isArray(payload.wgs)) {
+    throw new ManaWgError('invalid_response', 200);
   }
-  throw new ManaWgError(codes.length === 0 ? 'no_wg_membership' : 'wg_code_required', 400);
+  if (payload.wgs.length === 0) throw new ManaWgError('no_wg_membership', 400);
+  // Never infer a single membership by filtering incomplete entries out of a longer list.
+  if (payload.wgs.length > 1) throw new ManaWgError('wg_code_required', 400);
+  const [wg] = payload.wgs;
+  if (!isRecord(wg) || typeof wg.code !== 'string' || !SHARE_CODE_PATTERN.test(wg.code)) {
+    throw new ManaWgError('invalid_response', 200);
+  }
+  return wg.code;
 }
 
 export function createManaWgClient(
@@ -422,7 +426,7 @@ export function createManaWgClient(
     }
   }
 
-  /** The account's only flat, looked up at most once a minute per client (per user when shared). */
+  /** Reads can reuse the account's only flat for up to a minute. */
   function onlyWg(deadline: AbortSignal): Promise<string> {
     const cached = onlyWgStore.get(onlyWgKey);
     if (cached && cached.until > Date.now()) {
@@ -460,6 +464,8 @@ export function createManaWgClient(
     }
     const explicit = request.wgCode || config.defaultWgCode;
     if (explicit === undefined) {
+      // A second membership can appear outside MCP. Never route a write from a cached guess.
+      if ((request.method ?? 'GET') !== 'GET') onlyWgStore.delete(onlyWgKey);
       return onlyWg(deadline);
     }
     if (!SHARE_CODE_PATTERN.test(explicit)) {
@@ -480,12 +486,7 @@ export function createManaWgClient(
       const state = { unconfirmed: false };
       try {
         const response = await send(request, wgCode, deadline, idempotencyKey, state);
-        const payload = await decode(response, request);
-        if (request.scope === 'account' && isWrite) {
-          // A new flat (flat_create) means the account may no longer have just one.
-          onlyWgStore.delete(onlyWgKey);
-        }
-        return payload;
+        return await decode(response, request);
       } catch (error) {
         if (!(error instanceof ManaWgError)) {
           throw error;
@@ -506,6 +507,9 @@ export function createManaWgClient(
           });
         }
         throw error;
+      } finally {
+        // flat_list may reveal new memberships, and flat_create may succeed even if its reply is lost.
+        if (request.scope === 'account') onlyWgStore.delete(onlyWgKey);
       }
     },
   };

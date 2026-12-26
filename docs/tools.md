@@ -13,6 +13,8 @@ fails when the app has a route that no tool or resource covers.
 Every tool that works inside a flat takes an optional `wgCode` (the share code from `flat_list`).
 Without it the call goes to `MANAWG_WG_CODE`, and without that to the account's only flat; an
 account in several flats gets `wg_code_required` and passes `wgCode` from then on.
+When neither code is set, the server checks membership before each write. Reads can reuse
+the last single-flat lookup for up to a minute. Calling `flat_list` clears that cached choice.
 
 The annotations follow what a call does to the flat's data, its Effect below: `read` tools carry
 `readOnlyHint`, `update` and `delete` tools and every tool that asks first carry `destructiveHint`,
