@@ -80,6 +80,14 @@ const INITIALIZE = {
   },
 };
 
+it('serves the icon that clients take from the domain, without a login', async () => {
+  const { origin } = await startHttp({ auth: { kind: 'api-key', apiKey: 'k'.repeat(32) } });
+  const response = await fetch(`${origin}/favicon.ico`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toBe('image/x-icon');
+  expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+});
+
 it('serves a health probe without credentials', async () => {
   const running = await startHttp();
   const response = await fetch(`${running.origin}/health`);
