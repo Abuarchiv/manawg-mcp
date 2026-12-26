@@ -7,12 +7,12 @@
   "websiteUrl": "https://manawg.com",
   "icons": [
     {
-      "src": "https://manawg.com/icon-512.png",
+      "src": "https://manawg.com/icon-512.png?v=4",
       "mimeType": "image/png",
       "sizes": ["512x512"]
     },
     {
-      "src": "https://manawg.com/icon.svg",
+      "src": "https://manawg.com/icon.svg?v=4",
       "mimeType": "image/svg+xml",
       "sizes": ["any"]
     }

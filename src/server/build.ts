@@ -48,8 +48,8 @@ export const SERVER_DESCRIPTION =
   'Shared-flat app ManaWG: expenses, cleaning rota, shopping list, calendar and chat for agents.';
 
 export const SERVER_ICONS = [
-  { src: 'https://manawg.com/icon-512.png', mimeType: 'image/png', sizes: ['512x512'] },
-  { src: 'https://manawg.com/icon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
+  { src: 'https://manawg.com/icon-512.png?v=4', mimeType: 'image/png', sizes: ['512x512'] },
+  { src: 'https://manawg.com/icon.svg?v=4', mimeType: 'image/svg+xml', sizes: ['any'] },
 ];
 
 /**
