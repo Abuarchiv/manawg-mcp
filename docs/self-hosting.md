@@ -177,8 +177,9 @@ node dist/index.js
   `Authorization: Bearer <MANAWG_HTTP_API_KEY>`.
 - `GET /health` answers `{"status":"ok",…}` without credentials, the probe for load balancers and
   the container `HEALTHCHECK`. `GET /ready` returns `200` while serving and `503` as soon as
-  `SIGTERM`/`SIGINT` arrives, for the `MANAWG_DRAIN_MS` window, then the listener closes. Everything
-  else is `404`; an MCP request without the bearer token is `401`.
+  `SIGTERM`/`SIGINT` arrives, for the `MANAWG_DRAIN_MS` window, then the listener closes.
+  `GET /favicon.ico` and `GET /favicon.svg` serve the icon. Everything else is `404`; an MCP request
+  without the bearer token is `401`.
 - Browser clients (MCP Inspector) need `MANAWG_HTTP_CORS=1`. It stays off by default. Keyless on
   loopback, the server then still refuses every origin except `localhost`, `127.0.0.1` and `[::1]`,
   so a foreign page cannot use your signed-in account; with an API key any origin may call, but
@@ -196,7 +197,7 @@ As a stdio server for a local MCP client (Claude Code shown, other clients take 
 ```bash
 claude mcp add manawg -- docker run -i --rm \
   --env-file "$HOME/.config/manawg-mcp/env" -e MANAWG_TRANSPORT=stdio \
-  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0.0
+  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0.1
 ```
 
 As an HTTP server, with a persistent `MANAWG_HTTP_API_KEY` in the env file (generate one with
@@ -206,7 +207,7 @@ As an HTTP server, with a persistent `MANAWG_HTTP_API_KEY` in the env file (gene
 docker run -d --name manawg-mcp -p 8080:8080 \
   --env-file ~/.config/manawg-mcp/env \
   -v manawg-mcp-data:/data \
-  ghcr.io/abuarchiv/manawg-mcp:1.0.0
+  ghcr.io/abuarchiv/manawg-mcp:1.0.1
 curl http://127.0.0.1:8080/health
 ```
 
@@ -216,7 +217,7 @@ the session cache there (`MANAWG_SESSION_CACHE` points to it) and carries a `HEA
 
 Each release image has a build provenance attestation. Check that an image was built by this
 repository's release workflow with
-`gh attestation verify oci://ghcr.io/abuarchiv/manawg-mcp:1.0.0 -R Abuarchiv/manawg-mcp`.
+`gh attestation verify oci://ghcr.io/abuarchiv/manawg-mcp:1.0.1 -R Abuarchiv/manawg-mcp`.
 
 ## Hosted with OAuth
 
