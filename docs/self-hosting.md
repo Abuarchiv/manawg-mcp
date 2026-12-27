@@ -3,7 +3,7 @@
 Run the server yourself when you want a local agent over stdio, a private HTTP endpoint, or your
 own hosted OAuth server in front of your own ManaWG instance. If you only want to connect an
 agent to [app.manawg.com](https://app.manawg.com), use the hosted server instead, see the
-[README](../README.md#connect-an-agent).
+[README](../README.md#connect-your-assistant).
 
 - [Choose a mode](#choose-a-mode) · [Local setup](#local-setup) · [Environment](#environment) ·
   [How sign-in works](#how-sign-in-works) · [Protocol](#protocol) · [HTTP](#http-transport) ·
