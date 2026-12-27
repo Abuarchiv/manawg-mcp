@@ -22,7 +22,7 @@ same.
 
 ### Changed
 
-- The server icon and favicon show the white ManaWG mark on green.
+- The server icon and favicon show the white ManaWG mark as glass on green.
 - `pnpm live-check` stops after a failed sign-in, fails on any `4xx`, and no longer prints the path
   of the env file or parts of the flat code.
 - `pnpm hosted-check` checks a hosted server's readiness and OAuth discovery without credentials.
