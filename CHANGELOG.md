@@ -4,7 +4,7 @@
 
 ### Changed
 
-- The server icon and favicon now show the white ManaWG mark on green.
+- The server icon and favicon now show the white ManaWG mark as glass on green.
 
 ## 1.0.0 (2026-12-25)
 
