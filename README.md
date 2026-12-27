@@ -26,8 +26,22 @@
 </p>
 
 [ManaWG](https://github.com/Abuarchiv/manawg) is a free, open-source app for shared flats:
-expenses, cleaning rota, shopping list, supplies, calendar, noticeboard and chat. This server gives
-an AI assistant the same access to your flat that you have in the app.
+expenses, cleaning rota, shopping list, supplies, calendar, noticeboard and chat. This server lets
+an AI assistant work in your flat under your account.
+
+## What you can ask
+
+| You say | The assistant |
+| --- | --- |
+| *"What is due in the flat this week?"* | reads the cleaning rota and the calendar |
+| *"I paid 42.80 € for groceries. Split it between everyone except Jonas."* | adds the expense and works out the shares to the cent |
+| *"What do I owe, and who still owes me?"* | lists your debts in both directions, as the app would settle them |
+| *"Put oat milk and dish soap on the shopping list."* | adds both items |
+| *"I'm away from the 12th to the 19th."* | records your absence, so the cleaning rota skips you; chores that are already yours can be handed over |
+| *"Remind Jonas of what he owes me."* | asks you to confirm, then sends the reminder |
+
+Four ready-made prompts cover the common jobs: `daily_brief`, `shopping_run`, `payment_reminder`
+(writes a draft, sends nothing) and `settlement_plan`.
 
 ## Connect your assistant
 
@@ -54,8 +68,11 @@ claude mcp login manawg
 ### Claude on the web and desktop
 
 Open [Customize → Connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add
-custom connector**. Paste the address and pick **OAuth** as the sign-in method. On Team and
-Enterprise plans, an owner adds the connector for the organization first.
+custom connector**. Paste the address, pick **OAuth** as the sign-in method and choose **Add**. If you
+are not asked to sign in, choose **Connect**. In a chat, turn ManaWG on under **+ → Connectors**.
+
+On Team and Enterprise plans, an owner adds the connector for the organization first, then each
+member connects.
 
 ### ChatGPT
 
@@ -92,20 +109,6 @@ Add the server to `~/.cursor/mcp.json`:
 Add a remote server with the transport *streamable HTTP* and the address above. The client must
 support OAuth sign-in.
 
-## What you can ask
-
-| You say | The assistant |
-| --- | --- |
-| *"What is due in the flat this week?"* | reads the cleaning rota and the calendar |
-| *"I paid 42.80 € for groceries. Split it between everyone except Jonas."* | adds the expense and works out the shares to the cent |
-| *"What do I owe, and who still owes me?"* | lists your debts in both directions, as the app would settle them |
-| *"Put oat milk and dish soap on the shopping list."* | adds both items |
-| *"I'm away from the 12th to the 19th."* | records your absence, and the cleaning rota passes over you |
-| *"Remind Jonas of what he owes me."* | asks you to confirm, then sends the reminder |
-
-Four ready-made prompts cover the common jobs: `daily_brief`, `shopping_run`, `payment_reminder`
-(writes a draft, sends nothing) and `settlement_plan`.
-
 ## What it covers
 
 | Area | The assistant can |
@@ -123,9 +126,10 @@ The full list of 90 tools is in [docs/tools.md](docs/tools.md).
 ## Safety
 
 - **Your rights, nothing more.** The assistant acts as you and sees only the flats you are in.
-- **It asks before the risky steps.** Deleting something, revoking an invite, moving someone out and
-  sending a reminder or an invite email need your confirmation (21 tools). Your assistant shows the
-  question; if you set it to approve everything, it approves these too.
+- **It asks before the risky steps.** Deleting something, revoking access, moving someone out, and
+  sending a reminder, an invite email or a shopping-trip notice need your confirmation (21 tools). If
+  your assistant cannot show the question, the step is refused and you do it in the app. If you set
+  the assistant to approve everything, it approves these too.
 - **It never moves money.** Settling up only records what you have paid each other.
 - **Some things stay in the app.** The assistant cannot delete a flat, hand over the admin role or
   change your account and sign-in.
@@ -145,8 +149,10 @@ flowchart LR
 
 - **One tool, one route.** Every tool calls exactly one route of the app's API, and the app checks
   your membership as it does for your phone.
-- **Nothing is booked twice.** A write is repeated only where the app recognises the repeat. If a
-  flatmate changed the same item in the meantime, the write fails instead of overwriting it.
+- **Retries do not book twice.** After a lost connection, the server resends a write only where the
+  app recognises the repeat.
+- **Edits can detect conflicts.** An edit can carry the version the assistant last read. If a
+  flatmate changed the item since, the edit fails instead of overwriting it.
 - **Current protocol.** MCP 2026-07-28 over streamable HTTP and stdio; clients on 2025-11-25 keep
   working.
 
@@ -175,6 +181,9 @@ claude mcp add manawg -- docker run -i --rm \
   -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:latest
 ```
 
+If your ManaWG runs from its Docker Compose file, its sign-in service is not public. Read
+[session mode](docs/self-hosting.md#session-mode) first; it says which address and key to use.
+
 The [self-hosting guide](docs/self-hosting.md) covers the other two, every setting, and running from
 source without Docker.
 
@@ -198,7 +207,7 @@ pnpm test
 | `pnpm live-check` | read-only calls to a real instance; needs credentials |
 
 The tool tables in [docs/tools.md](docs/tools.md) are generated from the code, and a test fails when
-the app has a route that no tool covers.
+a route of the app has neither a tool nor a stated reason to be left out.
 
 ## Contributing
 
