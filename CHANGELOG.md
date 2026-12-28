@@ -2,9 +2,30 @@
 
 ## Unreleased
 
+## 1.0.1 (2026-12-27)
+
+Fixes how the server reports writes whose outcome is unclear. Tools, inputs and settings stay the
+same.
+
+### Fixed
+
+- A write without a flat code checks the account's flats first. Before, a lookup up to a minute old
+  could send it to the previous only flat after the account had joined a second one.
+- A write that may already be saved keeps that warning when a later attempt cannot connect, and a
+  `503` counts as "nothing changed" only when the app itself says it was busy.
+- `409 idempotency_response_unavailable` now says that the write was saved and must not be repeated.
+- A retried delete reports `alreadyGone` only when the app names that row as missing, not on any
+  `404`.
+- An HTML login or maintenance page answered with status `200` is an `invalid_response` instead of a
+  result.
+- The container serves the favicon.
+
 ### Changed
 
-- The server icon and favicon now show the white ManaWG mark as glass on green.
+- The server icon and favicon show the white ManaWG mark as glass on green.
+- `pnpm live-check` stops after a failed sign-in, fails on any `4xx`, and no longer prints the path
+  of the env file or parts of the flat code.
+- `pnpm hosted-check` checks a hosted server's readiness and OAuth discovery without credentials.
 
 ## 1.0.0 (2026-12-25)
 
