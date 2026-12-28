@@ -33,6 +33,7 @@ const INTENTIONALLY_UNEXPOSED: Record<string, string> = {
     'join flow for the invited person, not for a member managing the flat',
   'POST /api/wg/{}/members': 'joining a flat with an invite token happens in the app',
   'POST /api/wg/{}/members/{}/admin': 'handing over the admin role stays in the app',
+  'POST /api/wg/{}/reports': 'reporting a flatmate to the operator is for a person to decide',
   'POST /api/wg/{}/notifications': 'push subscriptions belong to a browser, plus test_notification',
 };
 
