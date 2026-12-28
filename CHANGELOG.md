@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Follows ManaWG's currency per flat. Older self-hosted servers keep working in EUR.
+
+### Changed
+
+- Every currency the app supports is accepted, not only EUR, CHF, USD and GBP.
+- A call without `currency` no longer sends `EUR`: the app applies the flat's currency.
+- `amountCents` is documented as the smallest unit of its currency (yen have no decimals, dinars
+  three), and may be up to 1000000000.
+- `flat_get` and `flat_list` show the flat's currency. `flat_create` accepts one, and
+  `flat_update` changes the name, the currency or both.
+- `recurring_create` accepts any supported currency; `recurring_update` no longer takes one.
+- The `settlement_plan` prompt also checks debts in a flat's former currency.
+
 ## 1.0.1 (2026-12-27)
 
 Fixes how the server reports writes whose outcome is unclear. Tools, inputs and settings stay the

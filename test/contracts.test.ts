@@ -115,9 +115,11 @@ it.each([
       paidByMemberId: ID,
       nextDueAt: NOW,
       splits: [split],
-      currency: 'CHF',
+      currency: 'XXX',
     },
   ],
+  ['expense_create', { amountCents: 1_000_000_001, description: 'x', splits: [split] }],
+  ['settlement_preview', { fromMemberId: ID, toMemberId: OTHER, currency: 'eur' }],
   ['chat_list', { before: NOW }],
   ['activity_list', { limit: 79 }],
   ['activity_list', { limit: 321 }],
@@ -558,6 +560,27 @@ it('sends the chat level and chore reminder lead of notification_settings_update
   });
 });
 
+// The app applies the flat's currency, so a default here would book yen or francs as euros.
+it.each([
+  ['expense_create', { amountCents: 1000, description: 'x', splits: [split] }],
+  ['settlement_preview', { fromMemberId: ID, toMemberId: OTHER }],
+  ['payment_record', { fromMemberId: ID, toMemberId: OTHER, expectedNetCents: 1000 }],
+  ['reminder_send', { debtorMemberId: ID, creditorMemberId: OTHER, channel: 'push' }],
+  [
+    'recurring_create',
+    { description: 'Rent', amountCents: 9, paidByMemberId: ID, nextDueAt: NOW, splits: [split] },
+  ],
+  ['flat_create', { name: 'WG', creatorName: 'Ada' }],
+])('%s names no currency unless the assistant does', async (name, args) => {
+  const { client, fake } = await connect();
+
+  await send(client, name, args);
+  expect(JSON.stringify(fake.call.mock.lastCall)).not.toContain('currency');
+
+  await send(client, name, { ...args, currency: 'JPY' });
+  expect(JSON.stringify(fake.call.mock.lastCall)).toContain('JPY');
+});
+
 it('turns splitShares of an expense into cents, without the weights', async () => {
   const { client, fake } = await connect();
   const splitShares = [
@@ -573,7 +596,6 @@ it('turns splitShares of an expense into cents, without the weights', async () =
       amountCents: 1000,
       description: 'Rent',
       category: 'other',
-      currency: 'EUR',
       splits: [
         { debtorMemberId: ID, amountCents: 667 },
         { debtorMemberId: OTHER, amountCents: 333 },

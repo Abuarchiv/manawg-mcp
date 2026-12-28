@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DEFAULT_MAX_BYTES, fitPage, isRecord } from '../server/results.js';
 import { defineTool } from './define.js';
 import {
+  AMOUNT_MAX,
   amountCents,
   currency,
   description,
@@ -23,13 +24,13 @@ const settlementPreview = z
       .int()
       .min(0)
       .max(2_147_483_647)
-      .describe('netCents from settlement_preview, in cents.'),
+      .describe('netCents from settlement_preview.'),
     settleableCents: z
       .number()
       .int()
       .min(0)
       .max(2_147_483_647)
-      .describe('settleableCents from settlement_preview, in cents.'),
+      .describe('settleableCents from settlement_preview.'),
     splits: z
       .array(
         z.looseObject({
@@ -38,8 +39,8 @@ const settlementPreview = z
             .number()
             .int()
             .min(0)
-            .max(100_000_000)
-            .describe('Amount of this split in cents, copied from the preview.'),
+            .max(AMOUNT_MAX)
+            .describe('Amount of this split, copied from the preview.'),
           offset: z
             .boolean()
             .optional()
@@ -118,11 +119,13 @@ export const moneyTools = [
     name: 'expense_create',
     title: 'Create an expense',
     description:
-      'Add one expense, split by cents (splits) or weights (splitShares). To change one use expense_update, to repay a debt payment_record. If someone else paid, the caller needs a share. To book a due fixed cost, send its id and nextDueAt from recurring_get; this also advances it. Other members are notified.',
+      'Add one expense, split by amounts (splits) or weights (splitShares). To change one use expense_update, to repay a debt payment_record. If someone else paid, the caller needs a share. To book a due fixed cost, send its id and nextDueAt from recurring_get; this also advances it. Other members are notified.',
     route: 'POST /expenses',
     input: z
       .strictObject({
-        amountCents: amountCents.describe('Total of the expense in cents.'),
+        amountCents: amountCents.describe(
+          "Total in the currency's smallest unit: 1250 is 12.50 EUR, 1250 JPY or 1.250 KWD.",
+        ),
         description: description.describe('Short title shown in the expense list.'),
         category: expenseCategory
           .default('other')
@@ -132,17 +135,19 @@ export const moneyTools = [
         splits: splitList
           .optional()
           .describe(
-            'Debtor shares in cents, one per member, summing to amountCents; send this or splitShares.',
+            'Debtor shares, one per member, summing to amountCents; send this or splitShares.',
           ),
         splitShares: shareList
           .optional()
           .describe(
-            'Weights per participating member, turned into cents for you; send this or splits.',
+            'Weights per participating member, turned into amounts for you; send this or splits.',
           ),
         paidByMemberId: uuid
           .optional()
           .describe('Payer, a member id from flat_get; omit when the caller paid.'),
-        currency: currency.describe('Currency of the amounts.'),
+        currency: currency.describe(
+          "ISO 4217 code; omit for the flat's currency, or when booking a fixed cost for that fixed cost's.",
+        ),
         occurredAt: isoDateTime
           .optional()
           .describe('Purchase time, at most 2 days ahead and 5 years back; omit for now.'),
@@ -178,7 +183,7 @@ export const moneyTools = [
         message: 'Send exactly one of splits and splitShares',
         path: ['splits'],
       }),
-    // The app stores cents per debtor only, so a split by shares is turned into cents here.
+    // The app stores an amount per debtor only, so a split by shares is turned into amounts here.
     body: ({ splitShares, ...rest }) =>
       splitShares ? { ...rest, splits: splitByShares(rest.amountCents, splitShares, false) } : rest,
   }),
@@ -195,10 +200,12 @@ export const moneyTools = [
         category: expenseCategory.optional().describe('New category; omit to keep it.'),
         amountCents: amountCents
           .optional()
-          .describe('New total in cents; omit to keep it unless you send splitShares.'),
+          .describe(
+            "New total, smallest unit of the expense's own currency; omit to keep it unless you send splitShares.",
+          ),
         splits: splitList
           .optional()
-          .describe('All debtor shares in cents, summing to the total; omit to keep them.'),
+          .describe('All debtor shares, summing to the total; omit to keep them.'),
         splitShares: shareList
           .optional()
           .describe(
@@ -268,7 +275,7 @@ export const moneyTools = [
     name: 'settlement_preview',
     title: 'Preview a settlement',
     description:
-      'Compute what one member owes another after flat-wide netting, and which splits a settlement would cover; changes nothing. Run it before settlement_commit or payment_record. netCents 0 means nothing to pay that way; no splits (no_direct_splits) means use payment_record. Can differ from balance_list. Caller must be one of the two.',
+      'Compute what one member owes another after flat-wide netting, and which splits a settlement would cover; changes nothing. Run it before settlement_commit or payment_record. netCents 0: nothing to pay that way in that currency (name a former flat currency for old debts). No splits (no_direct_splits): use payment_record. Can differ from balance_list. Caller must be one of the two.',
     route: 'GET /expenses/settle-batch',
     output: z.looseObject({
       currency: z.string(),
@@ -287,7 +294,7 @@ export const moneyTools = [
     input: z.strictObject({
       fromMemberId: uuid.describe('Member who owes and pays, from flat_get.'),
       toMemberId: uuid.describe('Member who is owed, from flat_get.'),
-      currency: currency.describe('Currency of the debt.'),
+      currency: currency.describe("ISO 4217 code of the debt; omit for the flat's currency."),
     }),
   }),
   defineTool({
@@ -300,7 +307,7 @@ export const moneyTools = [
     input: z.strictObject({
       fromMemberId: uuid.describe('Same fromMemberId as in the preview.'),
       toMemberId: uuid.describe('Same toMemberId as in the preview.'),
-      currency: currency.unwrap().describe('Same currency as in the preview.'),
+      currency: currency.unwrap().describe('currency of the preview result.'),
       expected: settlementPreview,
     }),
     body: ({ expected, ...rest }) => ({
@@ -327,7 +334,9 @@ export const moneyTools = [
     input: z.strictObject({
       fromMemberId: uuid.describe('Member who paid the cash, from flat_get.'),
       toMemberId: uuid.describe('Member who received the cash, from flat_get.'),
-      currency: currency.describe('Currency of the paid debt.'),
+      currency: currency.describe(
+        "currency of the preview result; omitted means the flat's currency.",
+      ),
       expectedNetCents: z
         .number()
         .int()
@@ -390,7 +399,9 @@ export const moneyTools = [
         .describe(
           'push also emails the debtor if no push arrives; inapp skips that email but still pushes.',
         ),
-      currency: currency.describe('Currency of the debt, as in balance_list.'),
+      currency: currency.describe(
+        "Currency of the debt, as in balance_list; omit for the flat's currency.",
+      ),
     }),
   }),
   defineTool({

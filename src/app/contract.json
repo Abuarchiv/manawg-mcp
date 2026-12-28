@@ -376,7 +376,7 @@
     "reason_invalid",
     "recurrence_invalid",
     "recurrence_type_invalid",
-    "recurring_currency_unsupported",
+    "recurring_currency_fixed",
     "recurring_due_at_invalid",
     "recurring_expense_already_advanced",
     "recurring_expense_changed",

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { defineTool } from './define.js';
 import {
   amountCents,
+  currency,
   description,
   expenseCategory,
   intervalMonths,
@@ -13,18 +14,16 @@ import {
 import { splitByShares } from './split-shares.js';
 
 const templateId = uuid.describe('Fixed-cost template id, from recurring_list.');
-const templateCurrency = 'Omit it: fixed costs exist only in EUR.';
 const templateSplits =
-  'Cents owed per member for each charge, adding up to amountCents; send this or splitShares.';
+  'Amount owed per member for each charge, adding up to amountCents; send this or splitShares.';
 const templateShares =
-  'Split by weights instead of splits: the server computes the cents and the app keeps the weights for later amount changes.';
+  'Split by weights instead of splits: the server computes the amounts and the app keeps the weights for later amount changes.';
 const expectedDueAt = 'nextDueAt of the template exactly as last read from recurring_list.';
 // The fields the app counts as an edit; the expectedNextDueAt guard alone changes nothing.
 const editFields = [
   'description',
   'category',
   'amountCents',
-  'currency',
   'paidByMemberId',
   'intervalMonths',
   'nextDueAt',
@@ -64,7 +63,9 @@ export const recurringTools = [
         category: expenseCategory
           .default('other')
           .describe('Category of each booked expense; omitted means other.'),
-        amountCents: amountCents.describe('Amount of each charge in EUR cents.'),
+        amountCents: amountCents.describe(
+          "Amount of each charge in the currency's smallest unit (cents; yen have no decimals, dinars three).",
+        ),
         paidByMemberId: uuid.describe(
           'Member who pays the charge and is owed the money back, from flat_get.',
         ),
@@ -73,7 +74,9 @@ export const recurringTools = [
         ),
         splits: splitList.optional().describe(templateSplits),
         splitShares: shareList.optional().describe(templateShares),
-        currency: z.literal('EUR').default('EUR').describe(templateCurrency),
+        currency: currency.describe(
+          "ISO 4217 code of every charge, fixed once created; omit for the flat's currency.",
+        ),
         intervalMonths: intervalMonths
           .default(1)
           .describe('Months between charges; omitted means 1.'),
@@ -82,7 +85,7 @@ export const recurringTools = [
         message: 'Send exactly one of splits and splitShares',
         path: ['splits'],
       }),
-    // The app checks the cents against the weights, so a split by shares is turned into both here.
+    // The app checks the amounts against the weights, so a split by shares is turned into both here.
     body: ({ splitShares, ...rest }) =>
       splitShares ? { ...rest, splits: splitByShares(rest.amountCents, splitShares, true) } : rest,
   }),
@@ -90,7 +93,7 @@ export const recurringTools = [
     name: 'recurring_update',
     title: 'Edit or pause a fixed cost',
     description:
-      'Edit, pause or resume a fixed-cost template; send only what changes. Use recurring_delete to remove it for good. Creator or admin only. Resuming skips charges missed during a manual pause. Changing amountCents needs new splits unless the template is split by shares. If someone else pays, changing amount or shares needs your own share in it.',
+      'Edit, pause or resume a fixed-cost template; send only what changes. Use recurring_delete to remove it for good. Creator or admin only; the currency cannot change. Resuming skips charges missed during a manual pause. A new amountCents needs new splits unless split by shares. If someone else pays, changing amount or shares needs your own share.',
     route: 'PATCH /recurring-expenses/{id}',
     input: z
       .strictObject({
@@ -101,8 +104,9 @@ export const recurringTools = [
           .describe('New category for booked expenses; omit to keep it.'),
         amountCents: amountCents
           .optional()
-          .describe('New amount per charge in EUR cents; omit to keep it.'),
-        currency: z.literal('EUR').optional().describe(templateCurrency),
+          .describe(
+            "New amount per charge, smallest unit of the template's own currency; omit to keep it.",
+          ),
         paidByMemberId: uuid
           .optional()
           .describe('New paying member, from flat_get; omit to keep the current one.'),
