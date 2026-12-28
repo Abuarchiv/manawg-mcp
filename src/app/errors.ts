@@ -14,6 +14,8 @@ const LOCAL_CODES = [
   'confirmation_unavailable',
   'invalid_response',
   'no_wg_membership',
+  // Answered by ManaWG servers up to 0.6, whose fixed costs exist only in EUR.
+  'recurring_currency_unsupported',
   'timeout',
   'upstream_network_error',
   'upstream_unreachable',

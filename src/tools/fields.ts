@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SUPPORTED_CURRENCIES } from './currencies.js';
 import { SHARE_WEIGHT_MAX, SHARE_WEIGHT_MIN } from './split-shares.js';
 
 /**
@@ -15,6 +16,8 @@ function formatted(check: z.ZodType, format: string) {
 export const isoDateTime = formatted(z.iso.datetime({ offset: true }), 'date-time');
 export const isoDate = formatted(z.iso.date(), 'date');
 export const uuid = formatted(z.uuid(), 'uuid');
+/** The app's largest amount, in the smallest unit of whatever the currency is. */
+export const AMOUNT_MAX = 1_000_000_000;
 export const splitSchema = z.strictObject({
   debtorMemberId: uuid.describe(
     'Member who owes this share, from flat_get. The payer may appear here to cover their own share.',
@@ -23,8 +26,8 @@ export const splitSchema = z.strictObject({
     .number()
     .int()
     .min(0)
-    .max(100_000_000)
-    .describe('Share of this member in cents. All shares together must equal the total.'),
+    .max(AMOUNT_MAX)
+    .describe('Share of this member, same unit as the total. All shares must add up to it.'),
 });
 /** The bound is the app's maximum number of splits per expense. */
 export const splitList = z.array(splitSchema).min(1).max(50);
@@ -46,8 +49,15 @@ export const shareSchema = z.strictObject({
 export const shareList = z.array(shareSchema).min(1).max(50);
 /** The bound is the app's maximum interval for a fixed cost. */
 export const intervalMonths = z.number().int().min(1).max(24);
-export const amountCents = z.number().int().min(1).max(100_000_000);
-export const currency = z.enum(['EUR', 'CHF', 'USD', 'GBP']).default('EUR');
+export const amountCents = z.number().int().min(1).max(AMOUNT_MAX);
+const KNOWN_CURRENCIES: ReadonlySet<string> = new Set(SUPPORTED_CURRENCIES);
+// Checked here rather than advertised as an enum, which would cost every client tokens per field.
+// No default: the app applies the flat's currency to a request that names none.
+export const currency = z
+  .string()
+  .length(3)
+  .refine((code) => KNOWN_CURRENCIES.has(code), 'Unsupported ISO 4217 currency code')
+  .optional();
 export const description = z.string().trim().min(1).max(200);
 export const expenseCategory = z.enum([
   'groceries',

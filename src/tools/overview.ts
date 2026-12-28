@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
+import { currency } from './fields.js';
 
 const exportSection = z.enum([
   'members',
@@ -27,7 +28,14 @@ export const overviewTools = [
     route: 'GET /mine',
     output: z.looseObject({
       wgs: z.array(
-        z.looseObject({ id: z.string(), name: z.string(), code: z.string(), memberId: z.string() }),
+        z.looseObject({
+          id: z.string(),
+          name: z.string(),
+          code: z.string(),
+          memberId: z.string(),
+          // Absent on servers that only know the euro.
+          currency: z.string().optional(),
+        }),
       ),
     }),
     input: z.strictObject({}),
@@ -37,10 +45,15 @@ export const overviewTools = [
     name: 'flat_get',
     title: 'Get flat and members',
     description:
-      "Get the flat, its members with their ids, and the caller's own member id (currentMember.memberId). Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked; member_list shows who is active. For balances and open items use flat_summary.",
+      "Get the flat with its currency (wg.currency, EUR if absent), members with ids and the caller's currentMember.memberId. Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked; member_list shows who is active. For balances use flat_summary.",
     route: 'GET /',
     output: z.looseObject({
-      wg: z.looseObject({ id: z.string(), name: z.string(), shareCode: z.string() }),
+      wg: z.looseObject({
+        id: z.string(),
+        name: z.string(),
+        shareCode: z.string(),
+        currency: z.string().optional(),
+      }),
       members: z.array(z.looseObject({ id: z.string(), name: z.string() })),
       currentMember: z.looseObject({ memberId: z.string(), name: z.string() }),
     }),
@@ -76,7 +89,7 @@ export const overviewTools = [
     name: 'flat_export',
     title: 'Export flat data',
     description:
-      "Export the flat's stored data, as JSON with any sections or as CSV with exactly one. Use it for backups or bulk analysis; for everyday reads use the list tools such as expense_list. CSV arrives as text in content, with amounts in currency units rather than cents.",
+      "Export the flat's stored data, as JSON with any sections or as CSV with exactly one. Use it for backups or bulk analysis; for everyday reads use the list tools such as expense_list. CSV arrives as text in content, with amounts in currency units, not the smallest unit.",
     route: 'GET /export',
     input: z
       .strictObject({
@@ -145,17 +158,32 @@ export const overviewTools = [
         .min(1)
         .max(80)
         .describe("The caller's name inside this flat, shown to flatmates."),
+      currency: currency.describe(
+        'ISO 4217 code the flat keeps its books in; omit for EUR. Check wg.currency in the answer.',
+      ),
     }),
   }),
   defineTool({
     name: 'flat_update',
-    title: 'Rename flat (admin)',
+    title: 'Change flat name or currency (admin)',
     description:
-      'Rename the flat; no other setting can be changed with this tool. Admins only. Flatmates see the new name without being notified, and renaming back undoes it. To move a member out use member_update; to start another flat use flat_create.',
+      'Change the name or currency of the flat. Admins only, nobody is notified. A new currency applies to new entries only: nothing is converted and open debts keep theirs. Check wg.currency in the answer; absent means this server keeps EUR. To move a member out use member_update.',
     route: 'PATCH /',
     idempotent: true,
-    input: z.strictObject({
-      name: z.string().trim().min(1).max(100).describe('New name of the flat.'),
-    }),
+    input: z
+      .strictObject({
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe('New name of the flat; omit to keep it.'),
+        currency: currency.describe('New ISO 4217 code for new entries; omit to keep it.'),
+      })
+      .refine((input) => input.name !== undefined || input.currency !== undefined, {
+        message: 'Send name or currency',
+        path: ['name'],
+      }),
   }),
 ];

@@ -141,6 +141,7 @@ support OAuth sign-in.
   invitation or a shopping-trip notice (21 tools). If your assistant cannot show the question, nothing happens. If you let it
   approve everything, it approves these too.
 - It never moves money. Settling up only records what you paid each other.
+- It never converts currencies. Each flat has one for new entries, and older entries keep theirs.
 - It cannot delete a flat, hand over the admin role or change your sign-in.
 - The hosted server stores no flat data and no password.
 - You can disconnect it in the app under *Settings → Access*.

@@ -69,9 +69,10 @@ Return only the draft. Send it with reminder_send only after the user explicitly
     render: () => `Work out how the user can settle up with the flat.
 
 1. Call flat_get for the members and the user's own member id.
-2. For every other member, call settlement_preview twice: with the user as fromMemberId, and with the user as toMemberId. netCents is what is owed in that direction.
+2. Call flat_summary to see which currencies have balances: a flat that changed its currency can have old debts in the former one.
+3. For every other member and each of those currencies, call settlement_preview twice with that currency: with the user as fromMemberId, and with the user as toMemberId. netCents is what is owed in that direction, in the currency's smallest unit.
 
-Answer in the language of the conversation with a table of from, to, amount and currency, leaving out pairs with nothing owed. Debts between two other members are not visible to the user: do not derive them from flat_summary balances. Change nothing. Recording a cash payment (payment_record) or settling splits (settlement_commit) needs the user's explicit go-ahead and a fresh settlement_preview.`,
+Answer in the language of the conversation with a table of from, to, amount and currency, leaving out pairs with nothing owed; never add up different currencies. Debts between two other members are not visible to the user: do not derive them from flat_summary balances. Change nothing. Recording a cash payment (payment_record) or settling splits (settlement_commit) needs the user's explicit go-ahead and a fresh settlement_preview.`,
   },
 ];
 
