@@ -3,7 +3,7 @@
 Run the server yourself when you want a local agent over stdio, a private HTTP endpoint, or your
 own hosted OAuth server in front of your own ManaWG instance. If you only want to connect an
 agent to [app.manawg.com](https://app.manawg.com), use the hosted server instead, see the
-[README](../README.md#connect-an-agent).
+[README](../README.md#connect-your-assistant).
 
 - [Choose a mode](#choose-a-mode) · [Local setup](#local-setup) · [Environment](#environment) ·
   [How sign-in works](#how-sign-in-works) · [Protocol](#protocol) · [HTTP](#http-transport) ·
@@ -191,6 +191,18 @@ node dist/index.js
 
 Every release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GHCR. It serves HTTP
 by default; set `MANAWG_TRANSPORT=stdio` to use it as a local stdio server instead.
+
+Without a checkout, get the settings file of the same release first and fill in real values:
+
+```bash
+mkdir -p ~/.config/manawg-mcp
+curl -fsSL https://raw.githubusercontent.com/Abuarchiv/manawg-mcp/v1.0.0/.env.example \
+  -o ~/.config/manawg-mcp/env
+chmod 600 ~/.config/manawg-mcp/env
+```
+
+If your ManaWG runs from its Docker Compose file, [session mode](#session-mode) says which address and
+key to use.
 
 As a stdio server for a local MCP client (Claude Code shown, other clients take the same command):
 
