@@ -6,7 +6,7 @@
 
 <p align="center">
   Connect Claude, ChatGPT or another AI assistant to your shared flat.<br>
-  It adds the expense, checks the cleaning rota and fills the shopping list while you just say what happened.
+  It adds expenses, checks the cleaning rota and fills the shopping list.
 </p>
 
 <p align="center">
@@ -25,9 +25,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
 </p>
 
-[ManaWG](https://github.com/Abuarchiv/manawg) is a free, open-source app for shared flats:
-expenses, cleaning rota, shopping list, supplies, calendar, noticeboard and chat. This server lets
-an AI assistant work in your flat under your account.
+[ManaWG](https://github.com/Abuarchiv/manawg) is a free, open-source app for shared flats. This server
+lets an AI assistant use it with your account.
 
 ## What you can ask
 
@@ -35,31 +34,26 @@ an AI assistant work in your flat under your account.
   <img src="docs/example.webp" alt="You tell your assistant: I paid €42.80 for groceries. Split it between everyone except Mika. The app then shows the expense, split between you, Lina and Lea at €14.27, €14.26 and €14.27.">
 </p>
 
-| You say | The assistant |
-| --- | --- |
-| *"What is due in the flat this week?"* | reads the cleaning rota and the calendar |
-| *"What do I owe, and who still owes me?"* | lists your debts in both directions, as the app would settle them |
-| *"Put oat milk and dish soap on the shopping list."* | adds both items |
-| *"I'm away from the 12th to the 19th."* | records your absence, so the cleaning rota skips you; chores that are already yours can be handed over |
-| *"Remind Lea to pay me back."* | asks you to confirm, then sends the reminder |
+- *"What is due in the flat this week?"*
+- *"What do I owe, and who still owes me?"*
+- *"Put oat milk and dish soap on the shopping list."*
+- *"I'm away from the 12th to the 19th."*
+- *"Remind Lea to pay me back."*
 
-Four ready-made prompts cover the common jobs: `daily_brief`, `shopping_run`, `payment_reminder`
-(writes a draft, sends nothing) and `settlement_plan`.
+It covers [money](docs/tools.md#money-money), [fixed costs](docs/tools.md#recurring-costs-recurring),
+[chores](docs/tools.md#chores-chores), [shopping](docs/tools.md#shopping-list-shopping),
+[supplies](docs/tools.md#supplies-supplies), [calendar](docs/tools.md#calendar-calendar),
+[noticeboard](docs/tools.md#noticeboard-posts) and [chat](docs/tools.md#chat-chat).
+The full list of 90 tools is in [docs/tools.md](docs/tools.md).
 
 ## Connect your assistant
 
-The hosted server is free. There is nothing to install and no key to copy:
+You need a free account and a flat on [app.manawg.com](https://app.manawg.com). Add this address to
+your assistant and sign in when the browser opens:
 
 ```text
 https://mcp.manawg.com/mcp
 ```
-
-1. Add this address to your assistant. Open yours in the list below.
-2. Your browser opens. Sign in to ManaWG and allow access.
-3. Ask: *"What is due in my flat this week?"*
-
-You need a ManaWG account with a flat. Create both for free at
-[app.manawg.com](https://app.manawg.com).
 
 <details>
 <summary><strong>Claude</strong> on the web and desktop</summary>
@@ -140,70 +134,28 @@ support OAuth sign-in.
 
 </details>
 
-## What it covers
-
-| Area | The assistant can |
-| --- | --- |
-| [Flat and members](docs/tools.md#overview-overview) | read balances and recent activity, create a flat, invite flatmates, export the data |
-| [Money](docs/tools.md#money-money) | add and edit expenses, settle up, record cash payments, import from other apps |
-| [Fixed costs](docs/tools.md#recurring-costs-recurring) | manage rent, internet and other recurring bills |
-| [Shopping](docs/tools.md#shopping-list-shopping) and [supplies](docs/tools.md#supplies-supplies) | fill and tick off the list, track what runs low |
-| [Chores](docs/tools.md#chores-chores) | see whose turn it is, mark chores done, skip or reassign them |
-| [Noticeboard](docs/tools.md#noticeboard-posts) and [chat](docs/tools.md#chat-chat) | read and write posts, comments and messages |
-| [Calendar](docs/tools.md#calendar-calendar) | plan events and absences |
-
-The full list of 90 tools is in [docs/tools.md](docs/tools.md).
-
 ## Safety
 
-- **Your rights, nothing more.** The assistant acts as you and sees only the flats you are in.
-- **It asks before the risky steps.** Deleting something, revoking access, moving someone out, and
-  sending a reminder, an invite email or a shopping-trip notice need your confirmation (21 tools). If
-  your assistant cannot show the question, the step is refused and you do it in the app. If you set
-  the assistant to approve everything, it approves these too.
-- **It never moves money.** Settling up only records what you have paid each other.
-- **Some things stay in the app.** The assistant cannot delete a flat, hand over the admin role or
-  change your account and sign-in.
-- **You can disconnect it any time** in the app under *Settings → Access*.
+- The assistant acts as you and sees only your flats.
+- It asks before it deletes something, revokes access, moves someone out or sends a reminder, an
+  invitation or a shopping-trip notice (21 tools). If your assistant cannot show the question, nothing happens. If you let it
+  approve everything, it approves these too.
+- It never moves money. Settling up only records what you paid each other.
+- It cannot delete a flat, hand over the admin role or change your sign-in.
+- The hosted server stores no flat data and no password.
+- You can disconnect it in the app under *Settings → Access*.
 
-The hosted server stores no flat data and no password. What it defends against, and what it cannot,
-is written down in the [threat model](SECURITY.md#threat-model).
-
-## How it works
-
-```mermaid
-flowchart LR
-    A[Your assistant] -->|MCP| B[mcp.manawg.com]
-    B -->|app API, as you| C[app.manawg.com]
-    A -.->|sign in once, OAuth| D[Supabase Auth]
-```
-
-- **One tool, one route.** Every tool calls exactly one route of the app's API, and the app checks
-  your membership as it does for your phone.
-- **Retries do not book twice.** After a lost connection, the server resends a write only where the
-  app recognises the repeat.
-- **Edits can detect conflicts.** An edit can carry the version the assistant last read. If a
-  flatmate changed the item since, the edit fails instead of overwriting it.
-- **Current protocol.** MCP 2026-07-28 over streamable HTTP and stdio; clients on 2025-11-25 keep
-  working.
+More in the [threat model](SECURITY.md#threat-model).
 
 ## Self-host
 
-You only need this if you run [your own ManaWG](https://github.com/Abuarchiv/manawg#self-hosting) or
-want the server on your own machine.
-
-| You want | Run it as | Sign-in |
-| --- | --- | --- |
-| An assistant on your own computer | local process (stdio) | one account, from a file on your machine |
-| A private endpoint for your own agents | HTTP server with an API key | one account, from a file on the server |
-| A server for everyone on your instance | HTTP server with OAuth | each person in the browser |
-
-Every release comes as a [Docker image](docs/self-hosting.md#docker), or you run it from source. The
-[self-hosting guide](docs/self-hosting.md) has the commands and every setting.
+Only needed for [your own ManaWG](https://github.com/Abuarchiv/manawg#self-hosting) or if you want the
+server on your own machine. It runs from Docker or from source, over stdio or HTTP. The
+[self-hosting guide](docs/self-hosting.md) has the commands.
 
 ## Development
 
-You need Node.js 24 and pnpm 9. No account and no credentials.
+You need Node.js 24 and pnpm 9, but no account.
 
 ```bash
 git clone https://github.com/Abuarchiv/manawg-mcp.git && cd manawg-mcp
@@ -212,15 +164,10 @@ pnpm install
 pnpm test
 ```
 
-`pnpm test` runs the real server against a stand-in for the app that enforces the app's rules.
-[CONTRIBUTING.md](CONTRIBUTING.md) has the other commands and the rules for tools and descriptions.
-
-## Contributing
-
-Issues and pull requests are welcome. Problems with the app itself belong in the
-[app repository](https://github.com/Abuarchiv/manawg/issues/new/choose). Please report security
-problems [privately](SECURITY.md). Releases are described in the [changelog](CHANGELOG.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. Report security problems
+[in private](SECURITY.md) and problems with the app in the
+[app repository](https://github.com/Abuarchiv/manawg/issues/new/choose).
 
 ## License
 
-[Apache License 2.0](LICENSE). The licence does not cover the name ManaWG or its logo.
+[Apache-2.0](LICENSE). It does not cover the name ManaWG or its logo.
