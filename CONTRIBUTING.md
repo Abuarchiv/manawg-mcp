@@ -65,8 +65,8 @@ topic.
 ## Releasing (maintainers)
 
 1. Move the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under a `## X.Y.Z (date)` heading
-   and set the same version in `package.json` and `server.json`, and in the Docker commands of
-   [README.md](README.md) and [docs/self-hosting.md](docs/self-hosting.md).
+   and set the same version in `package.json` and `server.json`, and in the commands of
+   [docs/self-hosting.md](docs/self-hosting.md#docker).
 2. Push the tag `vX.Y.Z`. The release workflow refuses a tag that disagrees with those files or
    has no changelog section or is not on `main`, runs lint, typecheck, tests, build and smoke,
    then publishes the multi-arch image to GHCR with a provenance attestation and creates the

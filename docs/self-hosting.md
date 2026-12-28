@@ -191,6 +191,18 @@ node dist/index.js
 Every release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GHCR. It serves HTTP
 by default; set `MANAWG_TRANSPORT=stdio` to use it as a local stdio server instead.
 
+Without a checkout, get the settings file of the same release first and fill in real values:
+
+```bash
+mkdir -p ~/.config/manawg-mcp
+curl -fsSL https://raw.githubusercontent.com/Abuarchiv/manawg-mcp/v1.0.0/.env.example \
+  -o ~/.config/manawg-mcp/env
+chmod 600 ~/.config/manawg-mcp/env
+```
+
+If your ManaWG runs from its Docker Compose file, [session mode](#session-mode) says which address and
+key to use.
+
 As a stdio server for a local MCP client (Claude Code shown, other clients take the same command):
 
 ```bash

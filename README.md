@@ -31,14 +31,17 @@ an AI assistant work in your flat under your account.
 
 ## What you can ask
 
+<p align="center">
+  <img src="docs/example.webp" alt="You tell your assistant: I paid €42.80 for groceries. Split it between everyone except Mika. The app then shows the expense, split between you, Lina and Lea at €14.27, €14.26 and €14.27.">
+</p>
+
 | You say | The assistant |
 | --- | --- |
 | *"What is due in the flat this week?"* | reads the cleaning rota and the calendar |
-| *"I paid 42.80 € for groceries. Split it between everyone except Jonas."* | adds the expense and works out the shares to the cent |
 | *"What do I owe, and who still owes me?"* | lists your debts in both directions, as the app would settle them |
 | *"Put oat milk and dish soap on the shopping list."* | adds both items |
 | *"I'm away from the 12th to the 19th."* | records your absence, so the cleaning rota skips you; chores that are already yours can be handed over |
-| *"Remind Jonas of what he owes me."* | asks you to confirm, then sends the reminder |
+| *"Remind Lea to pay me back."* | asks you to confirm, then sends the reminder |
 
 Four ready-made prompts cover the common jobs: `daily_brief`, `shopping_run`, `payment_reminder`
 (writes a draft, sends nothing) and `settlement_plan`.
@@ -51,50 +54,61 @@ The hosted server is free. There is nothing to install and no key to copy:
 https://mcp.manawg.com/mcp
 ```
 
-1. Add this address to your assistant, as shown below.
+1. Add this address to your assistant. Open yours in the list below.
 2. Your browser opens. Sign in to ManaWG and allow access.
 3. Ask: *"What is due in my flat this week?"*
 
 You need a ManaWG account with a flat. Create both for free at
 [app.manawg.com](https://app.manawg.com).
 
-### Claude Code
+<details>
+<summary><strong>Claude</strong> on the web and desktop</summary>
+
+1. Open [Customize → Connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add
+   custom connector**.
+2. Paste the address, pick **OAuth** as the sign-in method and choose **Add**. If you are not asked to
+   sign in, choose **Connect**.
+3. In a chat, turn ManaWG on under **+ → Connectors**.
+
+On Team and Enterprise plans, an owner adds the connector for the organization first, then each
+member connects.
+
+</details>
+
+<details>
+<summary><strong>Claude Code</strong></summary>
 
 ```bash
 claude mcp add --transport http manawg https://mcp.manawg.com/mcp
 claude mcp login manawg
 ```
 
-### Claude on the web and desktop
+</details>
 
-Open [Customize → Connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add
-custom connector**. Paste the address, pick **OAuth** as the sign-in method and choose **Add**. If you
-are not asked to sign in, choose **Connect**. In a chat, turn ManaWG on under **+ → Connectors**.
+<details>
+<summary><strong>ChatGPT</strong> (Business, Enterprise and Edu plans)</summary>
 
-On Team and Enterprise plans, an owner adds the connector for the organization first, then each
-member connects.
+1. Open [Plugins](https://chatgpt.com/plugins), choose **+**, then **Add custom MCP server**.
+2. Paste the address as the server URL, pick **OAuth** and choose **Create as a plugin**.
 
-### ChatGPT
+OpenAI describes the feature [in its help center](https://help.openai.com/en/articles/12584461).
 
-Open [Plugins](https://chatgpt.com/plugins), choose **+**, then **Add custom MCP server**. Paste the
-address as the server URL, pick **OAuth** and choose **Create as a plugin**. OpenAI
-[offers this](https://help.openai.com/en/articles/12584461) on Business, Enterprise and Edu plans.
+</details>
 
-### Codex
+<details>
+<summary><strong>Codex</strong></summary>
 
 ```bash
 codex mcp add manawg --url https://mcp.manawg.com/mcp
 ```
 
-### VS Code
+</details>
 
-```bash
-code --add-mcp '{"name":"manawg","type":"http","url":"https://mcp.manawg.com/mcp"}'
-```
+<details>
+<summary><strong>Cursor</strong></summary>
 
-### Cursor
-
-Add the server to `~/.cursor/mcp.json`:
+[Add ManaWG to Cursor](https://cursor.com/install-mcp?name=manawg&config=eyJ1cmwiOiJodHRwczovL21jcC5tYW5hd2cuY29tL21jcCJ9)
+with one click, or put it in `~/.cursor/mcp.json` yourself:
 
 ```json
 {
@@ -104,10 +118,27 @@ Add the server to `~/.cursor/mcp.json`:
 }
 ```
 
-### Any other client
+</details>
+
+<details>
+<summary><strong>VS Code</strong></summary>
+
+[Add ManaWG to VS Code](https://vscode.dev/redirect/mcp/install?name=manawg&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.manawg.com%2Fmcp%22%7D)
+with one click, or use the terminal:
+
+```bash
+code --add-mcp '{"name":"manawg","type":"http","url":"https://mcp.manawg.com/mcp"}'
+```
+
+</details>
+
+<details>
+<summary><strong>Any other client</strong></summary>
 
 Add a remote server with the transport *streamable HTTP* and the address above. The client must
 support OAuth sign-in.
+
+</details>
 
 ## What it covers
 
@@ -167,29 +198,8 @@ want the server on your own machine.
 | A private endpoint for your own agents | HTTP server with an API key | one account, from a file on the server |
 | A server for everyone on your instance | HTTP server with OAuth | each person in the browser |
 
-The first case with Docker and Claude Code:
-
-```bash
-mkdir -p ~/.config/manawg-mcp
-curl -fsSL https://raw.githubusercontent.com/Abuarchiv/manawg-mcp/v1.0.0/.env.example \
-  -o ~/.config/manawg-mcp/env
-chmod 600 ~/.config/manawg-mcp/env
-# Now fill in the address of your instance, its Supabase URL and key, and your account.
-
-claude mcp add manawg -- docker run -i --rm \
-  --env-file "$HOME/.config/manawg-mcp/env" -e MANAWG_TRANSPORT=stdio \
-  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0.0
-```
-
-The settings file and the image are from the same
-[release](https://github.com/Abuarchiv/manawg-mcp/releases). To update, run
-`claude mcp remove manawg` and add the server again with the new version.
-
-If your ManaWG runs from its Docker Compose file, its sign-in service is not public. Read
-[session mode](docs/self-hosting.md#session-mode) first; it says which address and key to use.
-
-The [self-hosting guide](docs/self-hosting.md) covers the other two, every setting, and running from
-source without Docker.
+Every release comes as a [Docker image](docs/self-hosting.md#docker), or you run it from source. The
+[self-hosting guide](docs/self-hosting.md) has the commands and every setting.
 
 ## Development
 
@@ -202,21 +212,12 @@ pnpm install
 pnpm test
 ```
 
-| Command | What it does |
-| --- | --- |
-| `pnpm test` | runs the real server against a stand-in for the app that enforces the app's rules |
-| `pnpm lint`, `pnpm typecheck` | Biome and TypeScript |
-| `pnpm build` | compiles to `dist/` |
-| `pnpm smoke` | starts the built server and the live check with placeholder settings; build first |
-| `pnpm live-check` | read-only calls to a real instance; needs credentials |
-
-The tool tables in [docs/tools.md](docs/tools.md) are generated from the code, and a test fails when
-a route of the app has neither a tool nor a stated reason to be left out.
+`pnpm test` runs the real server against a stand-in for the app that enforces the app's rules.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the other commands and the rules for tools and descriptions.
 
 ## Contributing
 
-Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the rules for tools and
-descriptions. Problems with the app itself belong in the
+Issues and pull requests are welcome. Problems with the app itself belong in the
 [app repository](https://github.com/Abuarchiv/manawg/issues/new/choose). Please report security
 problems [privately](SECURITY.md). Releases are described in the [changelog](CHANGELOG.md).
 
