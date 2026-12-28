@@ -192,7 +192,7 @@ node dist/index.js
 Every release publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GHCR. It serves HTTP
 by default; set `MANAWG_TRANSPORT=stdio` to use it as a local stdio server instead.
 
-Without a checkout, get the settings file of the same release first and fill in real values:
+Without a checkout, get the settings file first and fill in real values:
 
 ```bash
 mkdir -p ~/.config/manawg-mcp
@@ -209,7 +209,7 @@ As a stdio server for a local MCP client (Claude Code shown, other clients take 
 ```bash
 claude mcp add manawg -- docker run -i --rm \
   --env-file "$HOME/.config/manawg-mcp/env" -e MANAWG_TRANSPORT=stdio \
-  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0.1
+  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0
 ```
 
 As an HTTP server, with a persistent `MANAWG_HTTP_API_KEY` in the env file (generate one with
@@ -219,17 +219,18 @@ As an HTTP server, with a persistent `MANAWG_HTTP_API_KEY` in the env file (gene
 docker run -d --name manawg-mcp -p 8080:8080 \
   --env-file ~/.config/manawg-mcp/env \
   -v manawg-mcp-data:/data \
-  ghcr.io/abuarchiv/manawg-mcp:1.0.1
+  ghcr.io/abuarchiv/manawg-mcp:1.0
 curl http://127.0.0.1:8080/health
 ```
 
 The image listens on `0.0.0.0:8080`, runs as a non-root user that can write only `/data`, keeps
 the session cache there (`MANAWG_SESSION_CACHE` points to it) and carries a `HEALTHCHECK` against
-`/health`. Pin a version tag in production. To build it yourself: `docker build -t manawg-mcp .`
+`/health`. `1.0` follows the 1.0 patch releases; pin a full version in
+production. To build it yourself: `docker build -t manawg-mcp .`
 
 Each release image has a build provenance attestation. Check that an image was built by this
 repository's release workflow with
-`gh attestation verify oci://ghcr.io/abuarchiv/manawg-mcp:1.0.1 -R Abuarchiv/manawg-mcp`.
+`gh attestation verify oci://ghcr.io/abuarchiv/manawg-mcp:1.0 -R Abuarchiv/manawg-mcp`.
 
 ## Hosted with OAuth
 
