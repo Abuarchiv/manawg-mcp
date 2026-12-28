@@ -171,15 +171,19 @@ The first case with Docker and Claude Code:
 
 ```bash
 mkdir -p ~/.config/manawg-mcp
-curl -fsSL https://raw.githubusercontent.com/Abuarchiv/manawg-mcp/main/.env.example \
+curl -fsSL https://raw.githubusercontent.com/Abuarchiv/manawg-mcp/v1.0.0/.env.example \
   -o ~/.config/manawg-mcp/env
 chmod 600 ~/.config/manawg-mcp/env
 # Now fill in the address of your instance, its Supabase URL and key, and your account.
 
 claude mcp add manawg -- docker run -i --rm \
   --env-file "$HOME/.config/manawg-mcp/env" -e MANAWG_TRANSPORT=stdio \
-  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:latest
+  -v manawg-mcp-data:/data ghcr.io/abuarchiv/manawg-mcp:1.0.0
 ```
+
+The settings file and the image are from the same
+[release](https://github.com/Abuarchiv/manawg-mcp/releases). To update, run
+`claude mcp remove manawg` and add the server again with the new version.
 
 If your ManaWG runs from its Docker Compose file, its sign-in service is not public. Read
 [session mode](docs/self-hosting.md#session-mode) first; it says which address and key to use.
