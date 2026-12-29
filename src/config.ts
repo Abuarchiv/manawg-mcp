@@ -1,6 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { envelopeUrl } from './app/reporting.js';
 import { isToolsetName, TOOLSET_NAMES, type ToolsetName } from './tools/toolsets.js';
 
 /** Per-attempt timeout of an app request and of a Supabase token call. */
@@ -66,6 +67,8 @@ export type AppConfig = {
   toolsets?: ToolsetName[];
   transport: TransportName;
   http: HttpTransportConfig;
+  /** Where faults are reported; without it they are only logged. */
+  sentryDsn?: string;
 };
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -244,6 +247,14 @@ function toolsets(env: NodeJS.ProcessEnv): ToolsetName[] | undefined {
   return names;
 }
 
+function sentryDsn(env: NodeJS.ProcessEnv): string | undefined {
+  const value = env.MANAWG_SENTRY_DSN?.trim() || undefined;
+  if (value && !envelopeUrl(value)) {
+    throw new Error('MANAWG_SENTRY_DSN must be a Sentry DSN');
+  }
+  return value;
+}
+
 function flag(env: NodeJS.ProcessEnv, name: string): boolean {
   return TRUTHY_VALUES.has(env[name]?.trim().toLowerCase() ?? '');
 }
@@ -357,6 +368,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     auth,
     allowDestructive: flag(env, 'MANAWG_ALLOW_DESTRUCTIVE'),
     toolsets: toolsets(env),
+    sentryDsn: sentryDsn(env),
     transport: transportName,
     http,
   };

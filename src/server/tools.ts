@@ -10,7 +10,8 @@ import {
 import { z } from 'zod';
 import type { ManaWgClient, WgRequest } from '../app/client.js';
 import { isReplayRoute } from '../app/contract.js';
-import { describeError, ManaWgError, reportFailure } from '../app/errors.js';
+import { describeError, ManaWgError } from '../app/errors.js';
+import { reportFailure } from '../app/reporting.js';
 import { SHARE_CODE_PATTERN } from '../config.js';
 import { type ToolDef, toolEffect, toRequest } from '../tools/define.js';
 import { capPayload, isRecord } from './results.js';
@@ -122,7 +123,9 @@ export function registerTool(
       } catch (error) {
         return {
           isError: true,
-          content: [{ type: 'text' as const, text: reportFailure(def.name, error) }],
+          content: [
+            { type: 'text' as const, text: reportFailure(def.name, error, ctx.mcpReq.signal) },
+          ],
         };
       }
     },
