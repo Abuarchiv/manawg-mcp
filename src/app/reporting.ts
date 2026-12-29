@@ -72,6 +72,16 @@ function stackFrames({ stack = '', message }: Error): Frame[] {
   return frames.reverse();
 }
 
+/**
+ * A Vercel Function may stop once it has answered. This is the hook `waitUntil` of
+ * `@vercel/functions` calls; everywhere else it does not exist and the process runs on anyway.
+ */
+function keepAlive(work: Promise<unknown>): void {
+  type Context = { get?: () => { waitUntil?: (work: Promise<unknown>) => void } | undefined };
+  const scope = globalThis as { [key: symbol]: Context | undefined };
+  scope[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(work);
+}
+
 function send(source: string, error: unknown): void {
   if (!endpoint || !isFault(error)) return;
   const known = error instanceof ManaWgError ? error : undefined;
@@ -115,7 +125,7 @@ function send(source: string, error: unknown): void {
     },
     sdk,
   };
-  fetch(endpoint, {
+  const sent = fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/x-sentry-envelope' },
     body: [{ event_id: eventId, sent_at: timestamp, sdk }, { type: 'event' }, event]
@@ -123,6 +133,7 @@ function send(source: string, error: unknown): void {
       .join('\n'),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   }).catch(() => console.error('error_report_not_sent'));
+  keepAlive(sent);
 }
 
 /**

@@ -133,3 +133,10 @@ it('answers the model as before when Sentry cannot be reached', async () => {
   );
   await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith('error_report_not_sent'));
 });
+
+it('keeps a Vercel Function alive until the report is out', () => {
+  const waitUntil = vi.fn();
+  vi.stubGlobal(Symbol.for('@vercel/request-context') as never, { get: () => ({ waitUntil }) });
+  reportFailure('chore_list', new ManaWgError('timeout', 0));
+  expect(waitUntil).toHaveBeenCalledExactlyOnceWith(expect.any(Promise));
+});
