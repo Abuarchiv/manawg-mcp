@@ -116,6 +116,10 @@ export function registerTool(
         const upstream = await client.call(request);
         const shaped = def.transform ? def.transform(args, upstream) : upstream;
         const payload = capPayload(shaped, { keep: def.keep });
+        // The SDK refuses such a result only after this handler returned, where nothing logs it.
+        if (def.output && !def.output.safeParse(payload).success) {
+          reportFailure(def.name, new ManaWgError('invalid_response', 200), ctx.mcpReq.signal);
+        }
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
           ...(isRecord(payload) ? { structuredContent: payload } : {}),

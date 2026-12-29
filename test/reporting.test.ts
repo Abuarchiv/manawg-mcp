@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ManaWgClient } from '../src/app/client.js';
 import { ManaWgError } from '../src/app/errors.js';
 import { configureReports, envelopeUrl, reportFailure } from '../src/app/reporting.js';
+import { buildServer } from '../src/server/build.js';
+import { connectClient } from './helpers/app.js';
 
 const DSN = 'https://abc@o1.ingest.example.test/42';
 const send = vi.fn<typeof fetch>();
@@ -99,6 +102,15 @@ it('leaves out wrong inputs, missing rights and cancelled calls', () => {
   reportFailure('chore_list', new ManaWgError('too_many_requests', 429));
   reportFailure('chore_list', new ManaWgError('timeout', 0), AbortSignal.abort());
   expect(send).not.toHaveBeenCalled();
+});
+
+it('reports an answer of the app that has the wrong shape', async () => {
+  const app = { call: async () => ({ wgs: 'nope' }) } as unknown as ManaWgClient;
+  const client = await connectClient(buildServer(app, {}), 'reports');
+  const result = await client.callTool({ name: 'flat_list', arguments: {} });
+
+  expect(result.isError).toBe(true);
+  expect(event().tags).toMatchObject({ source: 'flat_list', code: 'invalid_response' });
 });
 
 it('reports each kind of fault once in ten minutes, whichever tool hits it', () => {
