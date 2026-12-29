@@ -22,7 +22,7 @@ function endOfBareDate(value: string): string {
 }
 
 const occurrenceStartsAt = dateTime.describe(
-  "Start of that date as the series produces it, from the event's startsAt and rule: same Berlin time, or T00:00:00Z if all-day.",
+  "Start of that date as the series produces it, from the event's startsAt and rule: same clock time in the flat's time zone, or T00:00:00Z if all-day.",
 );
 
 export const calendarTools = [
@@ -110,7 +110,7 @@ export const calendarTools = [
         .boolean()
         .optional()
         .describe(
-          'Switches between all-day and timed; without new dates, switching to all-day keeps the Berlin dates.',
+          "Switches between all-day and timed; without new dates, switching to all-day keeps the dates of the flat's time zone.",
         ),
       location: eventLocation
         .nullable()
@@ -204,10 +204,10 @@ export const calendarTools = [
     input: z.strictObject({
       memberId: uuid.describe("The absent flatmate's member id from flat_get."),
       startDate: dateTime.describe(
-        'First day as a datetime with offset; only the Berlin calendar day counts.',
+        "First day as a datetime with offset; only its day in the flat's time zone counts.",
       ),
       endDate: dateTime.describe(
-        'Last day, inclusive, as a datetime with offset not before startDate; only the Berlin day counts.',
+        "Last day, inclusive, as a datetime with offset not before startDate; only its day in the flat's time zone counts.",
       ),
       reason: z
         .string()

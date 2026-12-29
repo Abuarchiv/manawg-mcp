@@ -45,7 +45,7 @@ const notifyFlags = z.strictObject({
     .max(23)
     .nullable()
     .optional()
-    .describe('Hour in Europe/Berlin time when quiet hours begin; null clears it.'),
+    .describe("Hour in the flat's time zone when quiet hours begin; null clears it."),
   quietEndHour: z
     .number()
     .int()
@@ -53,7 +53,7 @@ const notifyFlags = z.strictObject({
     .max(23)
     .nullable()
     .optional()
-    .describe('Hour in Europe/Berlin time when quiet hours end; null clears it.'),
+    .describe("Hour in the flat's time zone when quiet hours end; null clears it."),
 });
 
 export const memberTools = [

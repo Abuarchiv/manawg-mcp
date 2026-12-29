@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-Follows ManaWG's currency per flat. Older self-hosted servers keep working in EUR.
+Follows ManaWG's currency and time zone per flat. Older self-hosted servers keep working in EUR and
+Berlin time.
 
 ### Changed
 
@@ -13,6 +14,8 @@ Follows ManaWG's currency per flat. Older self-hosted servers keep working in EU
 - `flat_get` and `flat_list` show the flat's currency. `flat_create` accepts one, and
   `flat_update` changes the name, the currency or both.
 - `recurring_create` accepts any supported currency; `recurring_update` no longer takes one.
+- `flat_get` and `flat_list` show the flat's time zone, `flat_create` and `flat_update` set it, and the
+  tool descriptions no longer speak of Berlin time.
 - The `settlement_plan` prompt also checks debts in a flat's former currency.
 
 ## 1.0.1 (2026-12-27)
