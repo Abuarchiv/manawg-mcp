@@ -88,9 +88,10 @@ function send(source: string, error: unknown): void {
   const type = error instanceof Error && /^\w{1,60}$/.test(error.name) ? error.name : 'Error';
   const frames = error instanceof Error ? stackFrames(error) : [];
   const top = frames.at(-1);
-  // Which tool hit an outage says nothing about its reason, so known codes group without it.
+  // Which tool hit an outage says nothing about its reason, so known codes group without it. An answer
+  // of the wrong shape is a fault of its own per tool.
   const kind = known
-    ? [known.code, String(known.status)]
+    ? [known.code, String(known.status), ...(known.code === 'invalid_response' ? [source] : [])]
     : [type, `${top?.filename}:${top?.lineno}:${top?.colno}`];
   const now = Date.now();
   if (now - (lastSent.get(kind.join()) ?? Number.NEGATIVE_INFINITY) < REPEAT_MS) return;

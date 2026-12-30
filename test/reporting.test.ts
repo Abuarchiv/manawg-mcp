@@ -126,6 +126,14 @@ it('reports each kind of fault once in ten minutes, whichever tool hits it', () 
   expect(send).toHaveBeenCalledTimes(3);
 });
 
+it('keeps answers of the wrong shape apart by tool', () => {
+  const fail = (tool: string) => reportFailure(tool, new ManaWgError('invalid_response', 200));
+  fail('chore_list');
+  fail('expense_list');
+  fail('chore_list');
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
 it('answers the model as before when Sentry cannot be reached', async () => {
   send.mockRejectedValue(new Error('offline'));
   expect(reportFailure('chore_list', new ManaWgError('timeout', 0))).toBe(
