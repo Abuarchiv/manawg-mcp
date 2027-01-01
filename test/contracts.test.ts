@@ -1,6 +1,7 @@
 import type { Client } from '@modelcontextprotocol/client';
 import { expect, it, vi } from 'vitest';
 import type { WgRequest } from '../src/app/client.js';
+import { isSafeCode, ManaWgError } from '../src/app/errors.js';
 import { buildServer } from '../src/server/build.js';
 import { connectClient, useCleanup } from './helpers/app.js';
 
@@ -146,6 +147,14 @@ it.each([
   ],
   ['recurring_update', { id: ID }],
   ['recurring_update', { id: ID, expectedNextDueAt: NOW, wgCode: 'K7Q2M9XD' }],
+  ['absence_update', { id: 'x', startDate: NOW, endDate: NOW, reason: null }],
+  ['absence_update', { id: ID, startDate: NOW, reason: null }],
+  ['absence_update', { id: ID, startDate: '2026-11-01', endDate: NOW, reason: null }],
+  ['absence_update', { id: ID, startDate: '0026-11-01T00:00:00Z', endDate: NOW, reason: null }],
+  ['absence_update', { id: ID, startDate: NOW, endDate: NOW, reason: 'x'.repeat(121) }],
+  ['absence_update', { id: ID, memberId: ID, startDate: NOW, endDate: NOW, reason: null }],
+  // The app clears a reason it is not sent, so leaving it out must not pass silently.
+  ['absence_update', { id: ID, startDate: NOW, endDate: NOW }],
 ])('refuses %s locally when the app would reject %j', async (name, args) => {
   const { client, fake } = await connect();
 
@@ -177,6 +186,46 @@ it('sends null to clear optional event fields', async () => {
     path: ['events', ID],
     body: { endsAt: null, location: null },
   });
+});
+
+it('replaces the days and the reason of an absence', async () => {
+  const { client, fake } = await connect();
+  const days = { startDate: '2026-12-20T00:00:00+01:00', endDate: '2026-12-29T23:59:59+01:00' };
+
+  await send(client, 'absence_update', { id: ID, ...days, reason: ' Holiday ' });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'PATCH',
+    path: ['absences', ID],
+    body: { ...days, reason: 'Holiday' },
+  });
+
+  await send(client, 'absence_update', { id: ID, ...days, reason: null });
+  expect(fake.call).toHaveBeenLastCalledWith({
+    method: 'PATCH',
+    path: ['absences', ID],
+    body: { ...days, reason: null },
+  });
+});
+
+it.each([
+  ['not_owner', 403],
+  ['absence_overlaps_existing', 409],
+  ['date_range_invalid', 400],
+  ['absence_not_found', 404],
+])('passes the refusal %s of an absence change on', async (code, status) => {
+  const { client, fake } = await connect();
+  fake.call.mockRejectedValueOnce(new ManaWgError(code, status));
+
+  const result = await send(client, 'absence_update', {
+    id: ID,
+    startDate: NOW,
+    endDate: NOW,
+    reason: null,
+  });
+
+  expect(isSafeCode(code)).toBe(true);
+  expect(result.isError).toBe(true);
+  expect(JSON.stringify(result.content)).toContain(`ManaWG request failed: ${code}`);
 });
 
 it('tells the app which occurrence change a tool means', async () => {

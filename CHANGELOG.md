@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `absence_update` changes the days and the reason of an absence, for the absent flatmate or an admin.
+  It needs ManaWG 0.8.0 or later.
+
 ## 1.1.0 (2027-01-01)
 
 Follows ManaWG's currency and time zone per flat and stops leading agents to wrong amounts, payers

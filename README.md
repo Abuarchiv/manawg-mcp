@@ -44,7 +44,7 @@ It covers [money](docs/tools.md#money-money), [fixed costs](docs/tools.md#recurr
 [chores](docs/tools.md#chores-chores), [shopping](docs/tools.md#shopping-list-shopping),
 [supplies](docs/tools.md#supplies-supplies), [calendar](docs/tools.md#calendar-calendar),
 [noticeboard](docs/tools.md#noticeboard-posts) and [chat](docs/tools.md#chat-chat).
-The full list of 90 tools is in [docs/tools.md](docs/tools.md).
+The full list of 91 tools is in [docs/tools.md](docs/tools.md).
 
 ## Connect your assistant
 

@@ -1,6 +1,6 @@
 # Tools, resources and prompts
 
-The reference for everything the server exposes: 90 tools in 10 groups, 3 resources and 4 prompts.
+The reference for everything the server exposes: 91 tools in 10 groups, 3 resources and 4 prompts.
 Each tool calls exactly one route of the ManaWG app API with the body that route accepts. A test
 fails when the app has a route that no tool or resource covers.
 
@@ -23,7 +23,7 @@ flat, carries `openWorldHint`.
 
 <!-- Generated from src/tools by test/docs-sync.test.ts: run `pnpm test -u` after changing a tool. -->
 
-90 tools in 10 groups. Effect is what a call does to the
+91 tools in 10 groups. Effect is what a call does to the
 flat's data. † Asks first: the server asks the user to confirm through the client (21 tools).
 
 ### Overview (`overview`)
@@ -160,6 +160,7 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | `event_occurrence_cancel` | Cancel one occurrence | delete † |
 | `absence_list` | List absences | read |
 | `absence_create` | Record an absence | create |
+| `absence_update` | Edit an absence | update |
 | `absence_delete` | Delete an absence | delete † |
 | `absence_handover` | Hand over chores during an absence | update |
 | `calendar_feed_get` | Get the calendar feed | read |

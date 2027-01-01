@@ -15,6 +15,7 @@ const eventTitle = z.string().trim().min(1).max(200);
 const eventDescription = z.string().trim().max(2000);
 const eventLocation = z.string().trim().max(200);
 const eventRecurrence = z.string().trim().max(40_000);
+const absenceReason = z.string().trim().max(120).nullable();
 
 /** The app parses a bare date as midnight UTC, which would drop events later that day. */
 function endOfBareDate(value: string): string {
@@ -199,7 +200,7 @@ export const calendarTools = [
     name: 'absence_list',
     title: 'List absences',
     description:
-      'List the current and upcoming absences of flatmates, by start date. Use it to see who is away or to get the id for absence_delete; use event_list for calendar events.',
+      'List the current and upcoming absences of flatmates, by start date. Use it to see who is away or to get the id for absence_update or absence_delete; use event_list for calendar events.',
     route: 'GET /absences',
     input: z.strictObject({}),
   }),
@@ -207,7 +208,7 @@ export const calendarTools = [
     name: 'absence_create',
     title: 'Record an absence',
     description:
-      'Record that a flatmate is away for a range of days; chore rotation passes over them and their chore reminders pause. Use event_create for events. Recording for someone else is admin only. Ranges of one flatmate must not overlap, so check absence_list first.',
+      'Record that a flatmate is away for a range of days; chore rotation passes over them and their chore reminders pause. Use event_create for events and absence_update to change a recorded absence. Recording for someone else is admin only. Ranges of one flatmate must not overlap, so check absence_list first.',
     route: 'POST /absences',
     input: z.strictObject({
       memberId: uuid.describe("The absent flatmate's member id from flat_get."),
@@ -217,20 +218,35 @@ export const calendarTools = [
       endDate: dateTime.describe(
         "Last day, inclusive, as a datetime with offset not before startDate; only its day in the flat's time zone counts.",
       ),
-      reason: z
-        .string()
-        .trim()
-        .max(120)
-        .nullable()
+      reason: absenceReason
         .optional()
         .describe('Short reason such as "Holiday"; omit or null for none.'),
+    }),
+  }),
+  defineTool({
+    name: 'absence_update',
+    title: 'Edit an absence',
+    description:
+      'Replace the days and the reason of an absence, for example when a trip gets longer. Use absence_delete when it is off, and absence_create for another trip. Only the absent flatmate or an admin may do it. Ranges of one flatmate must not overlap. Read absence_list first and send the values that stay the same again.',
+    route: 'PATCH /absences/{id}',
+    idempotent: true,
+    input: z.strictObject({
+      id: uuid.describe('Absence id from absence_list.'),
+      startDate: dateTime.describe(
+        "First day as a datetime with offset; only its day in the flat's time zone counts.",
+      ),
+      endDate: dateTime.describe(
+        "Last day, inclusive, as a datetime with offset not before startDate; only its day in the flat's time zone counts.",
+      ),
+      // Required, because the app clears a reason it is not sent.
+      reason: absenceReason.describe('The reason from now on; null clears it.'),
     }),
   }),
   defineTool({
     name: 'absence_delete',
     title: 'Delete an absence',
     description:
-      'Delete one absence, for example when plans changed. Only the absent flatmate or an admin may do it. There is no undo, but absence_create can record it again.',
+      'Delete one absence, for example when a trip is off; to change its days or reason use absence_update. Only the absent flatmate or an admin may do it. There is no undo, but absence_create can record it again.',
     route: 'DELETE /absences/{id}',
     confirm: () => 'Delete this absence?',
     input: z.strictObject({
