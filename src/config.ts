@@ -147,7 +147,8 @@ function loadSessionAuth(env: NodeJS.ProcessEnv, url: string, appUrl: string): S
   }
 
   const email = env.MANAWG_EMAIL?.trim();
-  const password = env.MANAWG_PASSWORD?.trim();
+  // Spaces can belong to a password; only the line end of an env file never does.
+  const password = env.MANAWG_PASSWORD?.replace(/[\r\n]+$/, '');
   if (!email || !password) {
     throw new Error(
       'ManaWG MCP needs either MANAWG_SUPABASE_REFRESH_TOKEN or both MANAWG_EMAIL and MANAWG_PASSWORD',

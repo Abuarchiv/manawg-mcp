@@ -77,7 +77,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 | `MANAWG_WG_CODE` | no | Default flat (8-character share code); without it the account's only flat is used |
 | `MANAWG_SUPABASE_PUBLISHABLE_KEY` | session | Supabase publishable/anon key |
 | `MANAWG_SUPABASE_REFRESH_TOKEN` | session, one of | Long-lived refresh token for sign-in |
-| `MANAWG_EMAIL` + `MANAWG_PASSWORD` | session, one of | Password sign-in instead of a refresh token |
+| `MANAWG_EMAIL` + `MANAWG_PASSWORD` | session, one of | Password sign-in instead of a refresh token; spaces around the password count |
 | `MANAWG_PUBLIC_URL` | oauth | Public `https` URL of the MCP endpoint, e.g. `https://mcp.manawg.example/mcp` |
 | `MANAWG_ALLOW_DESTRUCTIVE` | no | `1`/`true` runs the tools marked † in [docs/tools.md](tools.md) without asking the user first (default off: they ask through the client) |
 | `MANAWG_TOOLSETS` | no | Comma-separated tool groups to register, e.g. `money,shopping,chores` (default `all`). `overview` is always on. Groups: `overview`, `members`, `money`, `recurring`, `shopping`, `supplies`, `chores`, `posts`, `chat`, `calendar` |
@@ -115,7 +115,9 @@ The server signs in one account and therefore:
 For an instance from the ManaWG app's Docker Compose stack, the public address serves no token
 endpoint. Point `MANAWG_SUPABASE_URL` at the stack's internal gateway port `8000`, published on a
 private address only (for example `127.0.0.1:8000:8000` on the `gateway` service), and use the
-stack's `ANON_KEY` as `MANAWG_SUPABASE_PUBLISHABLE_KEY`.
+stack's `ANON_KEY` as `MANAWG_SUPABASE_PUBLISHABLE_KEY`. A containerised MCP server cannot reach that
+loopback address: run it with `--network manawg_default`, set
+`MANAWG_SUPABASE_URL=http://gateway:8000` and publish nothing.
 
 ### OAuth mode
 

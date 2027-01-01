@@ -124,7 +124,7 @@ export function capPayload(payload: unknown, limits: PayloadLimits = {}): unknow
               kept,
               omitted: original - kept,
             })),
-            hint: 'the answer was too long and was cut: ask for less, e.g. with limit, offset or fewer sections',
+            hint: 'the answer was too long and was cut: ask for less, e.g. with a limit, an offset, a shorter time window or fewer sections',
           },
         }
       : out;

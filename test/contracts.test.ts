@@ -39,6 +39,17 @@ it.each([
     'expense_create',
     { amountCents: 1000, description: 'x', splits: [split], recurringExpenseId: ID },
   ],
+  [
+    'expense_create',
+    {
+      amountCents: 1000,
+      description: 'Rent booked without its payer',
+      splits: [split],
+      recurringExpenseId: ID,
+      expectedRecurringNextDueAt: NOW,
+    },
+  ],
+  ['chat_mark_read', {}],
   ['recurring_advance', { id: ID }],
   ['recurring_advance', { id: ID, expectedNextDueAt: NOW, amountCents: 1 }],
   ['chore_create', { title: 'Bad', recurrenceType: 'weekly' }],
@@ -129,6 +140,10 @@ it.each([
   ['supply_update', { id: ID, wgCode: 'K7Q2M9XD' }],
   ['supply_update', { id: ID, quantity: 1, expectedQuantity: 2 }],
   ['supply_update', { id: ID, quantity: 1, expectedUpdatedAt: NOW }],
+  [
+    'supply_update',
+    { id: ID, quantity: 1, quantityDelta: 2, expectedQuantity: 1, expectedUpdatedAt: NOW },
+  ],
   ['recurring_update', { id: ID }],
   ['recurring_update', { id: ID, expectedNextDueAt: NOW, wgCode: 'K7Q2M9XD' }],
 ])('refuses %s locally when the app would reject %j', async (name, args) => {
@@ -212,6 +227,7 @@ it('links an expense to the recurring expense it books', async () => {
     amountCents: 1000,
     description: 'Miete',
     splits: [split],
+    paidByMemberId: OTHER,
     recurringExpenseId: ID,
     expectedRecurringNextDueAt: NOW,
   });
@@ -278,7 +294,6 @@ it('accepts two-decimal inventory quantities like the app', async () => {
     quantity: 2.5,
     expectedQuantity: 1.25,
     expectedUpdatedAt: NOW,
-    quantityDelta: -0.75,
   });
   expect(fake.call).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -286,7 +301,6 @@ it('accepts two-decimal inventory quantities like the app', async () => {
         quantity: 2.5,
         expectedQuantity: 1.25,
         expectedUpdatedAt: NOW,
-        quantityDelta: -0.75,
       },
     }),
   );
@@ -326,6 +340,18 @@ it('widens a bare-date event_list "to" to the end of that day', async () => {
     path: ['events'],
     query: { from: '2026-11-01T00:00:00Z', to: '2026-11-30T12:00:00+01:00' },
   });
+});
+
+it('asks for current and upcoming events when event_list names no window', async () => {
+  const { client, fake } = await connect();
+
+  await send(client, 'event_list', {});
+
+  const { from, to } = fake.call.mock.calls[0]?.[0]?.query ?? {};
+  const age = Date.now() - Date.parse(from);
+  expect(age).toBeGreaterThanOrEqual(86_400_000);
+  expect(age).toBeLessThan(2 * 86_400_000);
+  expect(to).toBe('2200-12-31T23:59:59.999Z');
 });
 
 it('forwards the offset flag of preview splits to settlement_commit', async () => {
