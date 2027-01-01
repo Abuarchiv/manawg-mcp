@@ -212,8 +212,8 @@ weighted split against its largest-remainder distribution, so the server compute
 weights, so a new `amountCents` is divided again by the app.
 
 Fixed costs: to book a due charge, call `expense_create` with `recurringExpenseId`,
-`expectedRecurringNextDueAt` and, to refuse a template edited since, `expectedRecurringUpdatedAt`;
-the app creates the expense and advances the template in one step. `recurring_advance` only moves
+`expectedRecurringNextDueAt`, the template's `paidByMemberId` and, to refuse a template edited since,
+`expectedRecurringUpdatedAt`; the app creates the expense and advances the template in one step. `recurring_advance` only moves
 `nextDueAt` when the charge is already booked.
 
 Debts are settled by hand. `settlement_commit` marks the previewed shares as paid, and

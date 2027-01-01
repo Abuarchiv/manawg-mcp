@@ -38,14 +38,14 @@ export const calendarTools = [
     name: 'event_list',
     title: 'List events',
     description:
-      "List the flat's calendar events by start; a repeating event appears once with its rule, not as single dates. Use it to see what is planned or find an event id; event_get reads one known event. Without from and to it lists what is current or upcoming; send both for another window, such as past events. With more than 1000 matches it fails, so narrow the window.",
+      "List the flat's calendar events by start; a repeating event appears once with its rule, not as single dates. Use it to see what is planned or find an event id; event_get reads one known event. Without from and to it lists everything from the past day on; send both for another window, such as past events. With more than 1000 matches it fails, so narrow the window.",
     route: 'GET /events',
     input: z
       .strictObject({
         from: when
           .optional()
           .describe(
-            'Window start as a date or datetime with offset; omit together with to for everything from now on.',
+            'Window start as a date or datetime with offset; omit together with to for everything from the past day on.',
           ),
         to: when
           .optional()

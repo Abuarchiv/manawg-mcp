@@ -53,7 +53,7 @@ Answer in the language of the conversation with one checklist grouped by shop or
     render: (args) => `Draft a payment reminder for a flatmate who owes the user money.
 
 1. Call flat_get for the members and the user's own member id, and flat_summary for the currencies with balances.
-2. Call settlement_preview with the debtor as fromMemberId and the user as toMemberId, for the flatmate the user names or else for each one, and for each of those currencies. netCents above 0 is what that flatmate owes after netting debts across the flat; only such a debt can be reminded.
+2. Call settlement_preview with the debtor as fromMemberId and the user as toMemberId, for the flatmate the user names or else for each one, and for each of those currencies. netCents above 0 is what that flatmate owes after netting debts across the flat; only such a debt can be reminded, and not one of a flatmate who moved out.
 3. Call reminder_list for reminders already sent; a pair can be reminded once every 48 hours.
 
 Draft one short, friendly message for the debtor the user names, or ask which one: the amount per currency and a neutral reason, without blame.${args.tone ? ` Tone: ${args.tone}.` : ''}

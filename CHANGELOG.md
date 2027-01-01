@@ -14,7 +14,7 @@ Follows ManaWG's currency per flat. Older self-hosted servers keep working in EU
   `flat_update` changes the name, the currency or both.
 - `recurring_create` accepts any supported currency; `recurring_update` no longer takes one.
 - The `settlement_plan` prompt also checks debts in a flat's former currency.
-- `event_list` without `from` and `to` returns current and upcoming events. Before, it returned the
+- `event_list` without `from` and `to` returns the events from the past day on. Before, it returned the
   whole history, and in a flat with many events the upcoming ones were cut off.
 - `chat_mark_read` needs `lastReadMessageId`; only an explicit `null` resets the marker.
 

@@ -67,7 +67,7 @@ export const moneyTools = [
     name: 'expense_list',
     title: 'List expenses and payments',
     description:
-      "List the flat's expenses with their splits, newest first and paged, plus all cash payments. Use it to find expense, split or payment ids and updatedAt. For debts owed to the caller use balance_list, for the debt between the caller and one member settlement_preview.",
+      "List the flat's expenses with their splits, newest first and paged, plus all cash payments. Use it to find expense, split or payment ids and updatedAt. For the debt between the caller and one member use settlement_preview.",
     route: 'GET /expenses',
     output: z.looseObject({
       expenses: z.array(z.looseObject({ id: z.string() })),
@@ -390,7 +390,7 @@ export const moneyTools = [
     name: 'reminder_list',
     title: 'List sent reminders',
     description:
-      'List the payment reminders sent in the flat in the last 30 days, newest first, at most 50. Check it before reminder_send: a debtor can get one reminder per creditor and currency every 48 hours. For what is owed to the caller use balance_list.',
+      'List the payment reminders sent in the flat in the last 30 days, newest first, at most 50. Check it before reminder_send: a debtor can get one reminder per creditor and currency every 48 hours. For what can be reminded use settlement_preview.',
     route: 'GET /reminders',
     input: z.strictObject({}),
   }),
@@ -398,12 +398,12 @@ export const moneyTools = [
     name: 'reminder_send',
     title: 'Send a payment reminder',
     description:
-      'Remind one flatmate of a debt, only on explicit request. Check settlement_preview (debtor as fromMemberId) and reminder_list first. Creditor or admin only; once per 48 hours per pair and currency; refused if the debtor turned reminders off or the flat-wide netted debts hold none for this pair. Sends a push and keeps a history entry.',
+      'Remind one flatmate of a debt, only on explicit request. Check settlement_preview (debtor as fromMemberId) and reminder_list first. Creditor or admin only; once per 48 hours per pair and currency; refused if the debtor moved out or turned reminders off, or the flat-wide netted debts hold none for this pair. An admin reminding for someone else cannot preview that pair: skip the preview, the app checks the debt. Sends a push and keeps a history entry.',
     route: 'POST /reminders',
     confirm: () => 'Send this flatmate a payment reminder?',
     input: z.strictObject({
       debtorMemberId: uuid.describe(
-        'Member to remind, from flat_get; settlement_preview must show a netCents above 0.',
+        'Member to remind, from flat_get.',
       ),
       creditorMemberId: uuid.describe('Member who is owed, usually the caller, from flat_get.'),
       channel: z
