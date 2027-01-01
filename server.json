@@ -3,7 +3,7 @@
   "name": "com.manawg/mcp",
   "title": "ManaWG",
   "description": "Shared-flat app ManaWG: expenses, cleaning rota, shopping list, calendar and chat for agents.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "websiteUrl": "https://manawg.com",
   "icons": [
     {
@@ -24,7 +24,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/abuarchiv/manawg-mcp:1.0.1",
+      "identifier": "ghcr.io/abuarchiv/manawg-mcp:1.1.0",
       "transport": {
         "type": "stdio"
       },
