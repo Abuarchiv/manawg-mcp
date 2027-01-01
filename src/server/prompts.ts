@@ -52,8 +52,9 @@ Answer in the language of the conversation with one checklist grouped by shop or
     toolsets: ['money'],
     render: (args) => `Draft a payment reminder for a flatmate who owes the user money.
 
-1. Call balance_list for what each flatmate owes the user.
-2. Call reminder_list for reminders already sent; a pair can be reminded once every 48 hours.
+1. Call flat_get for the members and the user's own member id, and flat_summary for the currencies with balances.
+2. Call settlement_preview with the debtor as fromMemberId and the user as toMemberId, for the flatmate the user names or else for each one, and for each of those currencies. netCents above 0 is what that flatmate owes after netting debts across the flat; only such a debt can be reminded.
+3. Call reminder_list for reminders already sent; a pair can be reminded once every 48 hours.
 
 Draft one short, friendly message for the debtor the user names, or ask which one: the amount per currency and a neutral reason, without blame.${args.tone ? ` Tone: ${args.tone}.` : ''}
 
@@ -72,7 +73,7 @@ Return only the draft. Send it with reminder_send only after the user explicitly
 2. Call flat_summary to see which currencies have balances: a flat that changed its currency can have old debts in the former one.
 3. For every other member and each of those currencies, call settlement_preview twice with that currency: with the user as fromMemberId, and with the user as toMemberId. netCents is what is owed in that direction, in the currency's smallest unit.
 
-Answer in the language of the conversation with a table of from, to, amount and currency, leaving out pairs with nothing owed; never add up different currencies. Debts between two other members are not visible to the user: do not derive them from flat_summary balances. Change nothing. Recording a cash payment (payment_record) or settling splits (settlement_commit) needs the user's explicit go-ahead and a fresh settlement_preview.`,
+Answer in the language of the conversation with a table of from, to, amount and currency, leaving out pairs with nothing owed; never add up different currencies. settlement_preview only covers pairs with the user: do not derive debts between two other members from flat_summary balances. Change nothing. Recording a cash payment (payment_record) or settling splits (settlement_commit) needs the user's explicit go-ahead and a fresh settlement_preview.`,
   },
 ];
 

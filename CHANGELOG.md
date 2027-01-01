@@ -14,6 +14,23 @@ Follows ManaWG's currency per flat. Older self-hosted servers keep working in EU
   `flat_update` changes the name, the currency or both.
 - `recurring_create` accepts any supported currency; `recurring_update` no longer takes one.
 - The `settlement_plan` prompt also checks debts in a flat's former currency.
+- `event_list` without `from` and `to` returns current and upcoming events. Before, it returned the
+  whole history, and in a flat with many events the upcoming ones were cut off.
+- `chat_mark_read` needs `lastReadMessageId`; only an explicit `null` resets the marker.
+
+### Fixed
+
+- The instructions name the currencies ManaWG keeps without decimals or with three. Before, an agent
+  following ISO 4217 could record an amount in HUF, IDR, COP or PKR a hundred times too high.
+- Booking a fixed cost needs `paidByMemberId`. Before, leaving it out booked the caller as payer.
+- The `payment_reminder` prompt and `reminder_send` use the netted debts that the app accepts
+  reminders for, not `balance_list`.
+- With `MANAWG_ALLOW_DESTRUCTIVE` the instructions no longer say that the client asks the user.
+- `supply_update` refuses `quantity` together with `quantityDelta`, which was silently ignored.
+- A write refused during maintenance, or while the app's rate limiter is down, is no longer reported
+  as possibly saved.
+- A sign-in that fails after its call was cancelled no longer ends the server process.
+- Spaces at the start or end of `MANAWG_PASSWORD` are kept.
 
 ## 1.0.1 (2026-12-27)
 
