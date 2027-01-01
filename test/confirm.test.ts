@@ -76,3 +76,16 @@ it('runs without asking when MANAWG_ALLOW_DESTRUCTIVE is set', async () => {
 
   expect(outcome).toMatchObject({ questions: [], requests: 1 });
 });
+
+it.each([
+  [false, 'do not ask a second time'],
+  [true, 'get the explicit go-ahead of the user before calling them'],
+])('tells the agent who asks the user (MANAWG_ALLOW_DESTRUCTIVE %s)', async (allow, text) => {
+  const client = new Client({ name: 'confirm-test', version: '0.0.0' });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const server = buildServer({ call: vi.fn() }, { allowDestructive: allow });
+  await Promise.all([client.connect(clientSide), server.connect(serverSide)]);
+
+  expect(client.getInstructions()).toContain(text);
+  await client.close();
+});

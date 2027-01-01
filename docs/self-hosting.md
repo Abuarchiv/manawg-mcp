@@ -77,7 +77,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 | `MANAWG_WG_CODE` | no | Default flat (8-character share code); without it the account's only flat is used |
 | `MANAWG_SUPABASE_PUBLISHABLE_KEY` | session | Supabase publishable/anon key |
 | `MANAWG_SUPABASE_REFRESH_TOKEN` | session, one of | Long-lived refresh token for sign-in |
-| `MANAWG_EMAIL` + `MANAWG_PASSWORD` | session, one of | Password sign-in instead of a refresh token |
+| `MANAWG_EMAIL` + `MANAWG_PASSWORD` | session, one of | Password sign-in instead of a refresh token; spaces around the password count |
 | `MANAWG_PUBLIC_URL` | oauth | Public `https` URL of the MCP endpoint, e.g. `https://mcp.manawg.example/mcp` |
 | `MANAWG_ALLOW_DESTRUCTIVE` | no | `1`/`true` runs the tools marked † in [docs/tools.md](tools.md) without asking the user first (default off: they ask through the client) |
 | `MANAWG_TOOLSETS` | no | Comma-separated tool groups to register, e.g. `money,shopping,chores` (default `all`). `overview` is always on. Groups: `overview`, `members`, `money`, `recurring`, `shopping`, `supplies`, `chores`, `posts`, `chat`, `calendar` |
@@ -89,6 +89,7 @@ claude mcp add manawg -- node --env-file="$HOME/.config/manawg-mcp/env" "$(pwd)/
 | `MANAWG_HTTP_API_KEY` | no | Bearer token, minimum 16 characters. Required in session mode when HTTP binds beyond loopback; must not be set with `MANAWG_AUTH=oauth` |
 | `MANAWG_HTTP_CORS` | no | `1` lets browser clients call the endpoint (default off; then a request from a foreign `Origin` gets 403). With an API key or OAuth any origin may; keyless on loopback only `localhost`, `127.0.0.1` and `[::1]` origins |
 | `MANAWG_DRAIN_MS` | no | Milliseconds `/ready` reports `503` before shutdown (default 5000) |
+| `MANAWG_SENTRY_DSN` | no | DSN of your own Sentry project for reports of faults (default off: nothing is sent), see [Data and logs](#data-and-logs) |
 
 For stdio, only one sign-in mode has to be filled in by hand. For HTTP on a non-loopback host in
 session mode, also set a persistent `MANAWG_HTTP_API_KEY` (for example, generate one with
@@ -114,7 +115,9 @@ The server signs in one account and therefore:
 For an instance from the ManaWG app's Docker Compose stack, the public address serves no token
 endpoint. Point `MANAWG_SUPABASE_URL` at the stack's internal gateway port `8000`, published on a
 private address only (for example `127.0.0.1:8000:8000` on the `gateway` service), and use the
-stack's `ANON_KEY` as `MANAWG_SUPABASE_PUBLISHABLE_KEY`.
+stack's `ANON_KEY` as `MANAWG_SUPABASE_PUBLISHABLE_KEY`. A containerised MCP server cannot reach that
+loopback address: run it with `--network manawg_default`, set
+`MANAWG_SUPABASE_URL=http://gateway:8000` and publish nothing.
 
 ### OAuth mode
 
@@ -296,6 +299,12 @@ are not offered, so their scenarios fail by design.
 - **Logged to stderr:** startup and shutdown lines, and for each failed call its source, error code,
   HTTP status and the cause (for example `fetch failed`), so an operator can tell a wrong password
   from an outage. Tokens, cookies, request bodies and app data are never logged.
+- **Sent to Sentry:** nothing, unless `MANAWG_SENTRY_DSN` is set. Then a failed tool call or resource
+  read is reported if the app gave no usable answer or the server itself failed, at most once in ten
+  minutes per kind: the tool or resource, error code, HTTP status, system code (for example
+  `ECONNREFUSED`), stack frames, transport, sign-in mode and server version. Error messages,
+  arguments, addresses, flat codes and anything about the user stay out. Wrong inputs, missing
+  rights and cancelled calls are not reported.
 - **Sent to the model:** only the app's payload and, on failure, the error code with its hint.
 
 ## Security boundaries

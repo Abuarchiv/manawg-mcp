@@ -1,6 +1,7 @@
 import { type McpServer, ResourceNotFoundError } from '@modelcontextprotocol/server';
 import type { ManaWgClient, RequestScope } from '../app/client.js';
-import { ManaWgError, reportFailure } from '../app/errors.js';
+import { ManaWgError } from '../app/errors.js';
+import { reportFailure } from '../app/reporting.js';
 import { capPayload } from './results.js';
 
 /** A read-only view a client can attach as context; each mirrors one read tool. */
@@ -59,7 +60,7 @@ export function registerResource(server: McpServer, client: ManaWgClient, def: R
         const text = JSON.stringify(capPayload(payload));
         return { contents: [{ uri: uri.href, mimeType: JSON_MIME, text }] };
       } catch (error) {
-        const message = reportFailure(`resources/read ${uri.href}`, error);
+        const message = reportFailure(`resources/read ${def.uri}`, error, ctx.mcpReq.signal);
         // A flat the account cannot reach is a resource that does not exist, not a server fault.
         if (error instanceof ManaWgError && error.status === 404) {
           throw new ResourceNotFoundError(uri.href, message);

@@ -47,7 +47,7 @@ export const overviewTools = [
     name: 'flat_get',
     title: 'Get flat and members',
     description:
-      "Get the flat with its currency (wg.currency, EUR if absent) and time zone (wg.timeZone, Europe/Berlin if absent), members with ids and the caller's currentMember.memberId. Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked; member_list shows who is active. For balances use flat_summary.",
+      "Get the flat with its currency (wg.currency, EUR if absent) and time zone (wg.timeZone, Europe/Berlin if absent), members with ids and the caller's currentMember.memberId. Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked: flat_export with sections members shows their deactivatedAt. For balances use flat_summary.",
     route: 'GET /',
     output: z.looseObject({
       wg: z.looseObject({
@@ -173,7 +173,7 @@ export const overviewTools = [
     name: 'flat_update',
     title: 'Change flat name, currency or time zone (admin)',
     description:
-      'Change the name, currency or time zone of the flat. Admins only, nobody is notified. A new currency applies to new entries only: nothing is converted and open debts keep theirs. Check wg.currency in the answer; absent means this server keeps EUR. A new time zone decides what is due today and when reminders go out; chores, absences and fixed costs keep their day and hour. To move a member out use member_update.',
+      'Change the name, currency or time zone of the flat. Admins only, nobody is notified. A new currency applies to new entries only: nothing is converted, open debts keep theirs, and fixed costs go on booking in theirs until deleted and created again with a new amount. Check wg.currency in the answer; absent means this server keeps EUR. A new time zone decides what is due today and when reminders go out; chores, absences and fixed costs keep their day and hour. To move a member out use member_update.',
     route: 'PATCH /',
     idempotent: true,
     input: z

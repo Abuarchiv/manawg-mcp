@@ -1,22 +1,45 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2027-01-01)
 
-Follows ManaWG's currency and time zone per flat. Older self-hosted servers keep working in EUR and
-Berlin time.
+Follows ManaWG's currency and time zone per flat and stops leading agents to wrong amounts, payers
+and reminders. Older self-hosted servers keep working in EUR and Berlin time. Version 1.0.1 was never
+published on its own: this release includes its fixes, see the 1.0.1 section of CHANGELOG.md.
+
+### Added
+
+- `MANAWG_SENTRY_DSN` reports faults to your own Sentry project, with codes and stack frames only.
+  Off by default.
 
 ### Changed
 
 - Every currency the app supports is accepted, not only EUR, CHF, USD and GBP.
 - A call without `currency` no longer sends `EUR`: the app applies the flat's currency.
-- `amountCents` is documented as the smallest unit of its currency (yen have no decimals, dinars
-  three), and may be up to 1000000000.
+- `amountCents` is documented as the smallest unit of its currency (yen and forint have no
+  decimals, Kuwaiti dinars three), and may be up to 1000000000.
 - `flat_get` and `flat_list` show the flat's currency. `flat_create` accepts one, and
   `flat_update` changes the name, the currency or both.
 - `recurring_create` accepts any supported currency; `recurring_update` no longer takes one.
 - `flat_get` and `flat_list` show the flat's time zone, `flat_create` and `flat_update` set it, and the
   tool descriptions no longer speak of Berlin time.
 - The `settlement_plan` prompt also checks debts in a flat's former currency.
+- `event_list` without `from` and `to` returns the events from the past day on. Before, it returned the
+  whole history, and in a flat with many events the upcoming ones were cut off.
+- `chat_mark_read` needs `lastReadMessageId`; only an explicit `null` resets the marker.
+
+### Fixed
+
+- The instructions name the currencies ManaWG keeps without decimals or with three. Before, an agent
+  following ISO 4217 could record an amount in HUF, IDR, COP or PKR a hundred times too high.
+- Booking a fixed cost needs `paidByMemberId`. Before, leaving it out booked the caller as payer.
+- The `payment_reminder` prompt and `reminder_send` use the netted debts that the app accepts
+  reminders for, not `balance_list`.
+- With `MANAWG_ALLOW_DESTRUCTIVE` the instructions no longer say that the client asks the user.
+- `supply_update` refuses `quantity` together with `quantityDelta`, which was silently ignored.
+- A write refused during maintenance, or while the app's rate limiter is down, is no longer reported
+  as possibly saved.
+- A sign-in that fails after its call was cancelled no longer ends the server process.
+- Spaces at the start or end of `MANAWG_PASSWORD` are kept.
 
 ## 1.0.1 (2026-12-27)
 

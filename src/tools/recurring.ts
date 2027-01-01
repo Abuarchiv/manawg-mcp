@@ -64,7 +64,7 @@ export const recurringTools = [
           .default('other')
           .describe('Category of each booked expense; omitted means other.'),
         amountCents: amountCents.describe(
-          "Amount of each charge in the currency's smallest unit (cents; yen have no decimals, dinars three).",
+          'Amount of each charge: 1250 is 12.50 EUR, 1.250 KWD, and 1250 in currencies ManaWG keeps without decimals, such as JPY, HUF, IDR, COP, PKR and IQD.',
         ),
         paidByMemberId: uuid.describe(
           'Member who pays the charge and is owed the money back, from flat_get.',

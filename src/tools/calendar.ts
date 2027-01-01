@@ -21,6 +21,14 @@ function endOfBareDate(value: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T23:59:59.999Z` : value;
 }
 
+/**
+ * Without a window the app returns every event, oldest first: a long history would push the
+ * upcoming ones out of the answer. A day back covers every time zone; the app's last year is 2200.
+ */
+function upcoming() {
+  return { from: new Date(Date.now() - 86_400_000).toISOString(), to: '2200-12-31T23:59:59.999Z' };
+}
+
 const occurrenceStartsAt = dateTime.describe(
   "Start of that date as the series produces it, from the event's startsAt and rule: same clock time in the flat's time zone, or T00:00:00Z if all-day.",
 );
@@ -30,14 +38,14 @@ export const calendarTools = [
     name: 'event_list',
     title: 'List events',
     description:
-      "List the flat's calendar events by start; a repeating event appears once with its rule, not as single dates. Use it to see what is planned or find an event id; event_get reads one known event. Send from and to together to limit the window; with more than 1000 matches it fails, so narrow the window.",
+      "List the flat's calendar events by start; a repeating event appears once with its rule, not as single dates. Use it to see what is planned or find an event id; event_get reads one known event. Without from and to it lists everything from the past day on; send both for another window, such as past events. With more than 1000 matches it fails, so narrow the window.",
     route: 'GET /events',
     input: z
       .strictObject({
         from: when
           .optional()
           .describe(
-            'Window start as a date or datetime with offset; omit together with to for all events.',
+            'Window start as a date or datetime with offset; omit together with to for everything from the past day on.',
           ),
         to: when
           .optional()
@@ -47,7 +55,7 @@ export const calendarTools = [
         message: 'Send from and to together, or neither',
         path: ['from'],
       }),
-    query: (input) => ({ from: input.from, to: input.to && endOfBareDate(input.to) }),
+    query: ({ from, to }) => (from && to ? { from, to: endOfBareDate(to) } : upcoming()),
   }),
   defineTool({
     name: 'event_get',

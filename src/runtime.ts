@@ -1,6 +1,7 @@
 import type { McpServerFactory } from '@modelcontextprotocol/server';
 import { bearerCredentials, createManaWgClient, sessionCredentials } from './app/client.js';
 import { describeFailure } from './app/errors.js';
+import { configureReports } from './app/reporting.js';
 import { supabaseTokenVerifier } from './auth/oauth.js';
 import { createSessionController } from './auth/session.js';
 import type { AppConfig } from './config.js';
@@ -15,6 +16,7 @@ export function serverFactory(
   config: AppConfig,
   fetchImpl: typeof fetch = fetch,
 ): McpServerFactory {
+  configureReports(config.sentryDsn, { transport: config.transport, auth: config.auth.mode });
   const options = { allowDestructive: config.allowDestructive, toolsets: config.toolsets };
   if (config.auth.mode === 'session') {
     const client = createManaWgClient(
