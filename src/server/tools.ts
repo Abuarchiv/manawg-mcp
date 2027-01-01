@@ -10,7 +10,8 @@ import {
 import { z } from 'zod';
 import type { ManaWgClient, WgRequest } from '../app/client.js';
 import { isReplayRoute } from '../app/contract.js';
-import { describeError, ManaWgError, reportFailure } from '../app/errors.js';
+import { describeError, ManaWgError } from '../app/errors.js';
+import { reportFailure } from '../app/reporting.js';
 import { SHARE_CODE_PATTERN } from '../config.js';
 import { type ToolDef, toolEffect, toRequest } from '../tools/define.js';
 import { capPayload, isRecord } from './results.js';
@@ -115,6 +116,10 @@ export function registerTool(
         const upstream = await client.call(request);
         const shaped = def.transform ? def.transform(args, upstream) : upstream;
         const payload = capPayload(shaped, { keep: def.keep });
+        // The SDK refuses such a result only after this handler returned, where nothing logs it.
+        if (def.output && !def.output.safeParse(payload).success) {
+          reportFailure(def.name, new ManaWgError('invalid_response', 200), ctx.mcpReq.signal);
+        }
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(payload) }],
           ...(isRecord(payload) ? { structuredContent: payload } : {}),
@@ -122,7 +127,9 @@ export function registerTool(
       } catch (error) {
         return {
           isError: true,
-          content: [{ type: 'text' as const, text: reportFailure(def.name, error) }],
+          content: [
+            { type: 'text' as const, text: reportFailure(def.name, error, ctx.mcpReq.signal) },
+          ],
         };
       }
     },

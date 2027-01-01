@@ -239,8 +239,18 @@ it('keeps the cause of a failed token request out of the message', async () => {
 
   const error = await controller.cookieHeader().catch((caught: unknown) => caught);
 
-  expect(error).toMatchObject({ code: 'auth_failed', cause: outage });
+  expect(error).toMatchObject({ code: 'auth_failed', status: 0, cause: outage });
   expect((error as Error).message).not.toContain('secrets');
+});
+
+it.each([
+  [500, 0],
+  [429, 401],
+])('tells a sign-in outage from refused credentials (%i)', async (answer, status) => {
+  fetchMock.mockResolvedValue(new Response('{}', { status: answer }));
+  const controller = createSessionController(authConfig(), fetchMock);
+
+  await expect(controller.cookieHeader()).rejects.toMatchObject({ code: 'auth_failed', status });
 });
 
 it('refuses a token answer that carries no tokens', async () => {

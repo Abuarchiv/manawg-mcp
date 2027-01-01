@@ -6,6 +6,11 @@ Follows ManaWG's currency per flat and stops leading agents to wrong amounts, pa
 Older self-hosted servers keep working in EUR. Version 1.0.1 was never published on its own: this
 release includes its fixes, see the 1.0.1 section of CHANGELOG.md.
 
+### Added
+
+- `MANAWG_SENTRY_DSN` reports faults to your own Sentry project, with codes and stack frames only.
+  Off by default.
+
 ### Changed
 
 - Every currency the app supports is accepted, not only EUR, CHF, USD and GBP.

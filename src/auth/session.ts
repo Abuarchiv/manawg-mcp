@@ -175,7 +175,10 @@ export function sessionCacheAccount(
     .digest('base64url');
 }
 
-const authFailed = (cause: unknown): ManaWgError => new ManaWgError('auth_failed', 401, { cause });
+const authFailed = (cause: unknown, status = 401): ManaWgError =>
+  new ManaWgError('auth_failed', status, { cause });
+/** Status 0: the token endpoint gave no usable answer, which says nothing about the credentials. */
+const signInDown = (cause: unknown): ManaWgError => authFailed(cause, 0);
 
 /** How long a refused refresh waits for the sibling that won the race to write its session. */
 const ROTATION_WAIT_MS = 1_000;
@@ -256,23 +259,24 @@ export function createSessionController(
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
-      throw authFailed(error);
+      throw signInDown(error);
     }
     if (response.status === 400 || response.status === 401 || response.status === 403) {
       return 'rejected';
     }
     if (!response.ok) {
-      throw authFailed(`token endpoint answered ${response.status}`);
+      const cause = `token endpoint answered ${response.status}`;
+      throw response.status >= 500 ? signInDown(cause) : authFailed(cause);
     }
     let payload: unknown;
     try {
       payload = await response.json();
     } catch (error) {
-      throw authFailed(error);
+      throw signInDown(error);
     }
     const next = normalizeSession(payload);
     if (!next) {
-      throw authFailed('token endpoint answered without a usable session');
+      throw signInDown('token endpoint answered without a usable session');
     }
     return next;
   }

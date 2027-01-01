@@ -306,3 +306,11 @@ it.each([{}, { toolsets: ['shopping'] as const }, { toolsets: ['money'] as const
     await server.close();
   },
 );
+
+it('refuses a broken Sentry DSN without echoing it', () => {
+  const dsn = 'https://key@o1.ingest.example.test/42';
+  expect(loadConfig({ ...validEnv(), MANAWG_SENTRY_DSN: dsn }).sentryDsn).toBe(dsn);
+  expect(loadConfig({ ...validEnv(), MANAWG_SENTRY_DSN: ' ' }).sentryDsn).toBeUndefined();
+  const message = thrownMessage(() => loadConfig({ ...validEnv(), MANAWG_SENTRY_DSN: 'sntrys_x' }));
+  expect(message).toBe('MANAWG_SENTRY_DSN must be a Sentry DSN');
+});
