@@ -82,7 +82,11 @@ export const supplyTools = [
           message: 'quantity needs expectedQuantity and expectedUpdatedAt',
           path: ['quantity'],
         },
-      ),
+      )
+      .refine((input) => input.quantity === undefined || input.quantityDelta === undefined, {
+        message: 'Send only one of quantity and quantityDelta',
+        path: ['quantityDelta'],
+      }),
   }),
   defineTool({
     name: 'supply_consume',

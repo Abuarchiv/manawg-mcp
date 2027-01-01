@@ -54,6 +54,12 @@ it('requires either a refresh token or an email/password pair', () => {
   expect(message).toContain('MANAWG_PASSWORD');
 });
 
+it('keeps the spaces of a password and drops only the line end of an env file', () => {
+  const config = loadConfig({ ...validEnv(), MANAWG_PASSWORD: ' secret 12 \r' });
+
+  expect(config.auth).toMatchObject({ password: ' secret 12 ' });
+});
+
 it('prefers the refresh token over password sign-in when both are set', () => {
   const config = loadConfig({
     ...validEnv(),

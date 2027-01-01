@@ -192,8 +192,12 @@ it('says a write may be saved when the app accepted it but its answer could not 
   expect(thrown).toMatchObject({ code: 'invalid_response', unconfirmed: true });
 });
 
-it('does not call a write that the app turned away as busy each time possibly saved', async () => {
-  const fetchMock = answering({ error: 'service_unavailable', code: 'busy_retry' }, 503);
+it.each([
+  { error: 'service_unavailable', code: 'busy_retry' },
+  { error: 'migration_read_only' },
+  { error: 'rate_limiter_unavailable' },
+])('does not call a write the app turned away each time possibly saved (%j)', async (body) => {
+  const fetchMock = answering(body, 503);
   const client = createManaWgClient(validConfig, fetchMock, undefined, { retryDelaysMs: [1, 1] });
 
   const thrown = await client
@@ -201,7 +205,7 @@ it('does not call a write that the app turned away as busy each time possibly sa
     .catch((error: unknown) => error);
 
   expect(fetchMock).toHaveBeenCalledTimes(3);
-  expect(thrown).toMatchObject({ code: 'busy_retry', unconfirmed: false });
+  expect(thrown).toMatchObject({ code: body.code ?? body.error, unconfirmed: false });
 });
 
 it('retries a write that never reached the app and does not call a missing row deleted', async () => {
@@ -602,6 +606,26 @@ it('answers timeout at once when a call is aborted while sign-in still hangs', a
 
   expect(call).toEqual({ settled: true, code: 'timeout' });
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('survives a sign-in that fails after its call was cancelled', async () => {
+  const controller = new AbortController();
+  const unhandled = vi.fn();
+  process.on('unhandledRejection', unhandled);
+  later(() => void process.off('unhandledRejection', unhandled));
+  const auth = fakeAuth({
+    cookieHeader: async () => {
+      controller.abort();
+      throw new ManaWgError('auth_failed', 503);
+    },
+  });
+  const client = createManaWgClient(validConfig, answering({}), sessionCredentials(auth));
+
+  expect(await errorCode(client.call({ path: ['shopping'], signal: controller.signal }))).toBe(
+    'timeout',
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(unhandled).not.toHaveBeenCalled();
 });
 
 it('fails a call at the 45 s deadline while its token requests are still running', async () => {

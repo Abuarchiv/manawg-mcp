@@ -97,6 +97,8 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 /** Waits for `promise`, but gives up with a timeout as soon as this caller's own `signal` aborts. */
 function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {
+    // Nobody waits for `promise` any more: an unhandled rejection would end the process.
+    promise.catch(() => undefined);
     return Promise.reject(new ManaWgError('timeout', 0));
   }
   return new Promise<T>((resolve, reject) => {
@@ -199,8 +201,15 @@ function missingDeleteTarget(path: string[], code: string): boolean {
   return MISSING_DELETE_TARGET.get(pattern.join('/')) === code;
 }
 
+/** 503 codes the app answers before it writes anything; a proxy's own 503 carries none of them. */
+const NOT_WRITTEN_CODES = new Set([
+  'busy_retry',
+  'migration_read_only',
+  'rate_limiter_unavailable',
+]);
+
 function uncertainServerError(status: number, code: string): boolean {
-  return status >= 500 && !(status === 503 && code === 'busy_retry');
+  return status >= 500 && !(status === 503 && NOT_WRITTEN_CODES.has(code));
 }
 
 function jsonResponse(body: unknown): Response {
@@ -445,7 +454,7 @@ export function createManaWgClient(
       if (delay === undefined || (response.status !== 429 && !repeatable(request))) {
         return response;
       }
-      // Only the app's busy_retry identifies a lock timeout. A proxy can also return 503.
+      // Only the app's own codes prove that nothing was written. A proxy can also return 503.
       if (!state.unconfirmed && (request.method ?? 'GET') !== 'GET' && response.status >= 500) {
         // Do not wait for an HTML error page to finish before retrying.
         const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();

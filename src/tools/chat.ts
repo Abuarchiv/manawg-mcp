@@ -97,12 +97,8 @@ export const chatTools = [
     input: z.strictObject({
       lastReadMessageId: uuid
         .nullable()
-        .optional()
-        .describe(
-          'Id of the newest message read, from chat_list; null or omitted resets the marker.',
-        ),
+        .describe('Id of the newest message read, from chat_list; null resets the marker.'),
     }),
-    body: (input) => ({ lastReadMessageId: input.lastReadMessageId ?? null }),
   }),
   defineTool({
     name: 'chat_unread_count',

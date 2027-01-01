@@ -67,7 +67,7 @@ export const moneyTools = [
     name: 'expense_list',
     title: 'List expenses and payments',
     description:
-      "List the flat's expenses with their splits, newest first and paged, plus all cash payments. Use it to find expense, split or payment ids and updatedAt. For debts owed to the caller use balance_list, for the debt between the caller and one member settlement_preview.",
+      "List the flat's expenses with their splits, newest first and paged, plus all cash payments. Use it to find expense, split or payment ids and updatedAt. For the debt between the caller and one member use settlement_preview.",
     route: 'GET /expenses',
     output: z.looseObject({
       expenses: z.array(z.looseObject({ id: z.string() })),
@@ -119,12 +119,12 @@ export const moneyTools = [
     name: 'expense_create',
     title: 'Create an expense',
     description:
-      'Add one expense, split by amounts (splits) or weights (splitShares). To change one use expense_update, to repay a debt payment_record. If someone else paid, the caller needs a share. To book a due fixed cost, send its id and nextDueAt from recurring_get; this also advances it. Other members are notified.',
+      'Add one expense, split by amounts (splits) or weights (splitShares). To change one use expense_update, to repay a debt payment_record. If someone else paid, the caller needs a share. To book a due fixed cost, send its id, nextDueAt, payer, amount and splits from recurring_get; this also advances it. Other members are notified.',
     route: 'POST /expenses',
     input: z
       .strictObject({
         amountCents: amountCents.describe(
-          "Total in the currency's smallest unit: 1250 is 12.50 EUR, 1250 JPY or 1.250 KWD.",
+          'Total: 1250 is 12.50 EUR, 1.250 KWD, and 1250 in currencies ManaWG keeps without decimals, such as JPY, HUF, IDR, COP, PKR and IQD.',
         ),
         description: description.describe('Short title shown in the expense list.'),
         category: expenseCategory
@@ -144,7 +144,9 @@ export const moneyTools = [
           ),
         paidByMemberId: uuid
           .optional()
-          .describe('Payer, a member id from flat_get; omit when the caller paid.'),
+          .describe(
+            'Payer, a member id from flat_get; omit when the caller paid. Required for a fixed cost: its paidByMemberId.',
+          ),
         currency: currency.describe(
           "ISO 4217 code; omit for the flat's currency, or when booking a fixed cost for that fixed cost's.",
         ),
@@ -177,6 +179,14 @@ export const moneyTools = [
         {
           message: 'recurringExpenseId and expectedRecurringNextDueAt only together',
           path: ['recurringExpenseId'],
+        },
+      )
+      // Without a payer the app books the caller, whoever the fixed cost names.
+      .refine(
+        (input) => input.recurringExpenseId === undefined || input.paidByMemberId !== undefined,
+        {
+          message: 'Booking a fixed cost needs paidByMemberId, as in recurring_get',
+          path: ['paidByMemberId'],
         },
       )
       .refine((input) => (input.splits === undefined) !== (input.splitShares === undefined), {
@@ -362,7 +372,7 @@ export const moneyTools = [
     name: 'balance_list',
     title: 'List debts owed to the caller',
     description:
-      "List what other members owe the caller, per debtor and currency, from direct shares. For what the caller owes, use member_get with the caller's id. Reminders, settlements and member_get net debts across the whole flat, so their amounts or pairs can differ from these.",
+      "List what others owe the caller from direct shares, per debtor and currency, before debts are netted across the flat. The app shows, settles and reminds of netted debts, whose amounts and pairs can differ: to say who owes whom now, use member_get with the caller's id, or settlement_preview for one pair.",
     route: 'GET /reminders/balances',
     output: z.looseObject({
       balances: z.array(
@@ -380,7 +390,7 @@ export const moneyTools = [
     name: 'reminder_list',
     title: 'List sent reminders',
     description:
-      'List the payment reminders sent in the flat in the last 30 days, newest first, at most 50. Check it before reminder_send: a debtor can get one reminder per creditor and currency every 48 hours. For what is owed to the caller use balance_list.',
+      'List the payment reminders sent in the flat in the last 30 days, newest first, at most 50. Check it before reminder_send: a debtor can get one reminder per creditor and currency every 48 hours. For what can be reminded use settlement_preview.',
     route: 'GET /reminders',
     input: z.strictObject({}),
   }),
@@ -388,11 +398,11 @@ export const moneyTools = [
     name: 'reminder_send',
     title: 'Send a payment reminder',
     description:
-      'Remind one flatmate of a debt, only on explicit request. Check balance_list and reminder_list first. Creditor or admin only; once per 48 hours per pair and currency; refused if the debtor turned reminders off or the flat-wide netted debts hold none for this pair. Sends a push and keeps a history entry.',
+      'Remind one flatmate of a debt, only on explicit request. Check settlement_preview (debtor as fromMemberId) and reminder_list first. Creditor or admin only; once per 48 hours per pair and currency; refused if the debtor moved out or turned reminders off, or the flat-wide netted debts hold none for this pair. An admin reminding for someone else cannot preview that pair: skip the preview, the app checks the debt. Sends a push and keeps a history entry.',
     route: 'POST /reminders',
     confirm: () => 'Send this flatmate a payment reminder?',
     input: z.strictObject({
-      debtorMemberId: uuid.describe('Member to remind, debtor_id from balance_list.'),
+      debtorMemberId: uuid.describe('Member to remind, from flat_get.'),
       creditorMemberId: uuid.describe('Member who is owed, usually the caller, from flat_get.'),
       channel: z
         .enum(['push', 'inapp'])
@@ -400,7 +410,7 @@ export const moneyTools = [
           'push also emails the debtor if no push arrives; inapp skips that email but still pushes.',
         ),
       currency: currency.describe(
-        "Currency of the debt, as in balance_list; omit for the flat's currency.",
+        "Currency of the debt, as in settlement_preview; omit for the flat's currency.",
       ),
     }),
   }),
