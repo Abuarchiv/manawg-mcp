@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2027-01-01)
 
-Follows ManaWG's currency per flat. Older self-hosted servers keep working in EUR.
+Follows ManaWG's currency per flat and stops leading agents to wrong amounts, payers and reminders.
+Older self-hosted servers keep working in EUR. Version 1.0.1 was never published on its own: this
+release includes its fixes, listed below.
 
 ### Changed
 
