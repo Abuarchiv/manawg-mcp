@@ -51,6 +51,7 @@
     "GET /api/wg/{}/reminders/balances",
     "GET /api/wg/{}/shopping",
     "PATCH /api/wg/{}",
+    "PATCH /api/wg/{}/absences/{}",
     "PATCH /api/wg/{}/announcements/{}",
     "PATCH /api/wg/{}/announcements/{}/comments/{}",
     "PATCH /api/wg/{}/calendar-subscription",
