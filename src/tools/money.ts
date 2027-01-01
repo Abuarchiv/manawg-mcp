@@ -402,9 +402,7 @@ export const moneyTools = [
     route: 'POST /reminders',
     confirm: () => 'Send this flatmate a payment reminder?',
     input: z.strictObject({
-      debtorMemberId: uuid.describe(
-        'Member to remind, from flat_get.',
-      ),
+      debtorMemberId: uuid.describe('Member to remind, from flat_get.'),
       creditorMemberId: uuid.describe('Member who is owed, usually the caller, from flat_get.'),
       channel: z
         .enum(['push', 'inapp'])
