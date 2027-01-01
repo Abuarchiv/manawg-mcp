@@ -36,7 +36,7 @@ flat's data. † Asks first: the server asks the user to confirm through the cli
 | `activity_list` | List recent activity | read |
 | `flat_export` | Export flat data | read |
 | `flat_create` | Create a flat | create |
-| `flat_update` | Change flat name or currency (admin) | update |
+| `flat_update` | Change flat name, currency or time zone (admin) | update |
 
 ### Members and invites (`members`)
 

@@ -175,7 +175,7 @@ export const choreTools = [
     name: 'chore_restart',
     title: 'Reschedule overdue chores',
     description:
-      'Give overdue chores new due dates in one call without crediting anyone, for example after a holiday. Only chores due before today move; each new date must lie between today and 6 days ahead, Berlin time. A chore done or edited meanwhile is skipped. For a single round use chore_skip. Returns moved and skipped ids.',
+      "Give overdue chores new due dates in one call without crediting anyone, for example after a holiday. Only chores due before today move; each new date must lie between today and 6 days ahead in the flat's time zone. A chore done or edited meanwhile is skipped. For a single round use chore_skip. Returns moved and skipped ids.",
     route: 'POST /chores/restart',
     effect: 'update',
     idempotent: true,

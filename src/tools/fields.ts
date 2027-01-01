@@ -58,6 +58,8 @@ export const currency = z
   .length(3)
   .refine((code) => KNOWN_CURRENCIES.has(code), 'Unsupported ISO 4217 currency code')
   .optional();
+// The app knows the valid names; no default, so an older server is not sent a field it lacks.
+export const timeZone = z.string().min(2).max(64).optional();
 export const description = z.string().trim().min(1).max(200);
 export const expenseCategory = z.enum([
   'groceries',

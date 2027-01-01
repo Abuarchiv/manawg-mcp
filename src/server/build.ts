@@ -27,6 +27,7 @@ function serverInstructions(registered: ReadonlySet<string>, askFirst: boolean):
     '- If the account belongs to several flats, call flat_list and pass the code as wgCode to every call. With one flat, leave wgCode out.',
     `- amountCents and other *Cents amounts are integers. ManaWG fixes the decimals, for some currencies unlike ISO 4217. None (5000 is 5000 HUF): ${WITHOUT_DECIMALS.replace(/\s+/g, ' ')}. Three (5000 is 5 KWD): ${THREE_DECIMALS}. All others two (5000 is 50 EUR). Expense splits must add up to the total exactly.`,
     '- Each flat has one currency (flat_get wg.currency, EUR if absent); omit currency to use it. Saved entries keep their own: never convert or add up different currencies.',
+    '- Days and reminders follow the time zone of the flat (flat_get wg.timeZone, Europe/Berlin if absent): work out "today" and give datetimes with its offset.',
     '- Writes that take expected* fields guard against concurrent edits: read first, pass the values unchanged, and on a *_changed error read again and ask before retrying.',
   ];
   if (recorders.length > 0) {

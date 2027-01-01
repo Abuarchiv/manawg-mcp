@@ -441,6 +441,7 @@
     "sum_mismatch",
     "test_notification_rate_limited",
     "threshold_invalid",
+    "time_zone_invalid",
     "title_invalid",
     "to_invalid",
     "too_big",

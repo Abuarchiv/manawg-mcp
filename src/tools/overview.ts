@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from './define.js';
-import { currency } from './fields.js';
+import { currency, timeZone } from './fields.js';
 
 const exportSection = z.enum([
   'members',
@@ -35,6 +35,8 @@ export const overviewTools = [
           memberId: z.string(),
           // Absent on servers that only know the euro.
           currency: z.string().optional(),
+          // Absent on servers that only know Europe/Berlin.
+          timeZone: z.string().optional(),
         }),
       ),
     }),
@@ -45,7 +47,7 @@ export const overviewTools = [
     name: 'flat_get',
     title: 'Get flat and members',
     description:
-      "Get the flat with its currency (wg.currency, EUR if absent), members with ids and the caller's currentMember.memberId. Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked: flat_export with sections members shows their deactivatedAt. For balances use flat_summary.",
+      "Get the flat with its currency (wg.currency, EUR if absent) and time zone (wg.timeZone, Europe/Berlin if absent), members with ids and the caller's currentMember.memberId. Call it first to turn names into the member ids other tools take. Members include people who moved out, unmarked: flat_export with sections members shows their deactivatedAt. For balances use flat_summary.",
     route: 'GET /',
     output: z.looseObject({
       wg: z.looseObject({
@@ -53,6 +55,7 @@ export const overviewTools = [
         name: z.string(),
         shareCode: z.string(),
         currency: z.string().optional(),
+        timeZone: z.string().optional(),
       }),
       members: z.array(z.looseObject({ id: z.string(), name: z.string() })),
       currentMember: z.looseObject({ memberId: z.string(), name: z.string() }),
@@ -161,13 +164,16 @@ export const overviewTools = [
       currency: currency.describe(
         'ISO 4217 code the flat keeps its books in; omit for EUR. Check wg.currency in the answer.',
       ),
+      timeZone: timeZone.describe(
+        "IANA time zone the flat lives in, for example America/New_York; the user's own unless they say otherwise. Omit for Europe/Berlin. Check wg.timeZone in the answer.",
+      ),
     }),
   }),
   defineTool({
     name: 'flat_update',
-    title: 'Change flat name or currency (admin)',
+    title: 'Change flat name, currency or time zone (admin)',
     description:
-      'Change the name or currency of the flat. Admins only, nobody is notified. A new currency applies to new entries only: nothing is converted, open debts keep theirs, and fixed costs go on booking in theirs until deleted and created again with a new amount. Check wg.currency in the answer; absent means this server keeps EUR. To move a member out use member_update.',
+      'Change the name, currency or time zone of the flat. Admins only, nobody is notified. A new currency applies to new entries only: nothing is converted, open debts keep theirs, and fixed costs go on booking in theirs until deleted and created again with a new amount. Check wg.currency in the answer; absent means this server keeps EUR. A new time zone decides what is due today and when reminders go out; chores, absences and fixed costs keep their day and hour. To move a member out use member_update.',
     route: 'PATCH /',
     idempotent: true,
     input: z
@@ -180,10 +186,12 @@ export const overviewTools = [
           .optional()
           .describe('New name of the flat; omit to keep it.'),
         currency: currency.describe('New ISO 4217 code for new entries; omit to keep it.'),
+        timeZone: timeZone.describe('New IANA time zone; omit to keep it.'),
       })
-      .refine((input) => input.name !== undefined || input.currency !== undefined, {
-        message: 'Send name or currency',
-        path: ['name'],
-      }),
+      .refine(
+        (input) =>
+          input.name !== undefined || input.currency !== undefined || input.timeZone !== undefined,
+        { message: 'Send name, currency or timeZone', path: ['name'] },
+      ),
   }),
 ];
