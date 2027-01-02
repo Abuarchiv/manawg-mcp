@@ -367,7 +367,7 @@ it('sends the notification flags it is given', async () => {
   });
 });
 
-it('widens a bare-date event_list "to" to the end of that day', async () => {
+it('widens bare event_list dates to hold the day in every time zone', async () => {
   const { client, fake } = await connect();
 
   await client.callTool({
@@ -377,7 +377,7 @@ it('widens a bare-date event_list "to" to the end of that day', async () => {
   expect(fake.call).toHaveBeenLastCalledWith({
     method: 'GET',
     path: ['events'],
-    query: { from: '2026-11-01', to: '2026-11-30T23:59:59.999Z' },
+    query: { from: '2026-10-31T10:00:00.000Z', to: '2026-12-01T11:59:59.999Z' },
   });
 
   await client.callTool({
@@ -398,7 +398,7 @@ it('asks for current and upcoming events when event_list names no window', async
 
   const { from, to } = fake.call.mock.calls[0]?.[0]?.query ?? {};
   const age = Date.now() - Date.parse(from);
-  expect(age).toBeGreaterThanOrEqual(86_400_000);
+  expect(age).toBeGreaterThanOrEqual(36 * 3_600_000);
   expect(age).toBeLessThan(2 * 86_400_000);
   expect(to).toBe('2200-12-31T23:59:59.999Z');
 });

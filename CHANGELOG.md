@@ -7,6 +7,11 @@
 - `absence_update` changes the days and the reason of an absence, for the absent flatmate or an admin.
   It needs ManaWG 0.8.0 or later.
 
+### Fixed
+
+- `event_list` finds every event of a requested day in flats outside Europe. Before, an evening in Los
+  Angeles or a morning in Tokyo was missing, and so was today's all-day event in the west.
+
 ## 1.1.0 (2027-01-01)
 
 Follows ManaWG's currency and time zone per flat and stops leading agents to wrong amounts, payers
