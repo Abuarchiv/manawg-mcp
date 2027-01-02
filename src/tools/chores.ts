@@ -210,7 +210,7 @@ export const choreTools = [
     name: 'chore_complete_undo',
     title: 'Undo a chore completion',
     description:
-      "Take back the caller's own latest completion, restoring due date, assignee and swap request. Use it for a mistaken chore_complete; for other changes use chore_update. Only works within 2 minutes of that completion and while its due date and assignee are unchanged. Pass completion and chore values from the chore_complete response unchanged.",
+      "Take back the caller's own latest completion, restoring due date, assignee and swap request. Use it for a mistaken chore_complete; for other changes use chore_update. Only works within a day of that completion (2 minutes before ManaWG 0.8.0) and while its due date and assignee are unchanged. Pass completion and chore values from the chore_complete response unchanged.",
     route: 'POST /chores/{id}/complete/undo',
     effect: 'delete',
     input: z.strictObject({
