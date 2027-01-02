@@ -11,6 +11,10 @@
 
 - `event_list` finds every event of a requested day in flats outside Europe. Before, an evening in Los
   Angeles or a morning in Tokyo was missing, and so was today's all-day event in the west.
+- `chore_complete_undo` says that a completion can be taken back for a day, as ManaWG 0.8.0 allows, not
+  for two minutes.
+- When somebody changed an entry in the meantime, the error no longer tells the agent to retry with the
+  new values. That could tick off the next round of a chore nobody had done.
 
 ## 1.1.0 (2027-01-01)
 

@@ -59,7 +59,7 @@ const NEXT_STEP: Record<string, string> = {
   confirmation_unavailable:
     'this client cannot ask the user to confirm, so the action is left to the ManaWG app',
   version_conflict:
-    'someone changed it in the meantime: read it again and retry with the new values',
+    'someone changed it in the meantime: read it again, check that the change is still needed and ask before retrying',
 };
 
 function nextStep(code: string): string | undefined {
